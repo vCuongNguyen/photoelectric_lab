@@ -1,0 +1,3356 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VR Photo Alchemy Lab - Mô phỏng Hiệu ứng Quang điện 3D</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: #1a1a2e;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 280px;
+            height: 100%;
+            background: rgba(30, 30, 50, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 25px;
+            color: #fff;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-label {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        /* Custom Select */
+        .custom-select {
+            width: 100%;
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+            outline: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='white' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        .custom-select:hover {
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .custom-select option {
+            background: #2a2a4a;
+            color: #fff;
+        }
+
+        /* Slider */
+        .slider-container {
+            margin-top: 8px;
+        }
+
+        .slider-value {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .slider-value span:last-child {
+            color: #8b5cf6;
+            font-weight: 500;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #8b5cf6;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(139, 92, 246, 0.4);
+        }
+
+        /* Wavelength indicator */
+        .wavelength-bar {
+            height: 8px;
+            border-radius: 4px;
+            margin-top: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .wavelength-gradient {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(to right, 
+                #8b00ff 0%, 
+                #0000ff 15%, 
+                #00ffff 30%, 
+                #00ff00 45%, 
+                #ffff00 60%, 
+                #ff7f00 75%, 
+                #ff0000 90%,
+                #800000 100%
+            );
+            border-radius: 4px;
+        }
+
+        .wavelength-marker {
+            position: absolute;
+            top: -3px;
+            width: 4px;
+            height: 14px;
+            background: #fff;
+            border-radius: 2px;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+            transform: translateX(-50%);
+            transition: left 0.1s;
+        }
+
+        .threshold-marker {
+            position: absolute;
+            top: 0;
+            width: 2px;
+            height: 8px;
+            background: #ff4444;
+            transform: translateX(-50%);
+        }
+
+        .threshold-label {
+            position: absolute;
+            top: 12px;
+            font-size: 10px;
+            color: #ff6b6b;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+
+        /* Status badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-top: 10px;
+        }
+
+        .status-badge.active {
+            background: rgba(34, 197, 94, 0.15);
+            color: #22c55e;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .status-badge.inactive {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-badge.active .status-dot {
+            background: #22c55e;
+        }
+
+        .status-badge.inactive .status-dot {
+            background: #ef4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Info section */
+        .info-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .info-title {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .info-text {
+            font-size: 13px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .info-highlight {
+            color: #8b5cf6;
+            font-weight: 500;
+        }
+
+        /* Right Info Panel */
+        .info-panel-right {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 280px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            color: #333;
+        }
+
+        .info-panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #222;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            font-size: 14px;
+        }
+
+        .info-row span:first-child {
+            color: #666;
+        }
+
+        .info-value {
+            font-weight: 600;
+            color: #333;
+            font-size: 16px;
+        }
+
+        .status-message {
+            margin-top: 15px;
+            padding: 12px;
+            background: rgba(139, 92, 246, 0.1);
+            border-radius: 8px;
+            font-size: 13px;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .status-message.active {
+            background: rgba(34, 197, 94, 0.1);
+            color: #166534;
+        }
+
+        .status-message.inactive {
+            background: rgba(239, 68, 68, 0.1);
+            color: #991b1b;
+        }
+
+        /* View buttons */
+        .view-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        .view-btn {
+            flex: 1;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .view-btn:hover {
+            background: rgba(139, 92, 246, 0.2);
+            border-color: rgba(139, 92, 246, 0.5);
+        }
+
+        .view-btn.active {
+            background: rgba(139, 92, 246, 0.3);
+            border-color: #8b5cf6;
+        }
+
+        /* Labels in 3D scene */
+        .scene-label {
+            position: absolute;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 12px;
+            pointer-events: none;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+            white-space: nowrap;
+        }
+
+        /* Loading */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #1a1a2e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.5s;
+        }
+
+        #loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(139, 92, 246, 0.2);
+            border-top-color: #8b5cf6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 200;
+            max-width: 200px;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="loader"></div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div class="control-panel">
+        <div class="panel-title">Bảng điều khiển</div>
+
+        <div class="control-group">
+            <label class="control-label">Loại ánh sáng</label>
+            <select class="custom-select" id="lightType">
+                <option value="uv">Đèn hồ quang (Tia tử ngoại)</option>
+                <option value="visible">Đèn thông thường (Ánh sáng khả kiến)</option>
+                <option value="infrared">Đèn hồng ngoại</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">Vật liệu tấm kim loại</label>
+            <select class="custom-select" id="metalType">
+                <option value="zinc" data-threshold="0.350">Kẽm (Zn) - 0.350μm</option>
+                <option value="cesium" data-threshold="0.660">Cesium (Cs) - 0.660μm</option>
+                <option value="sodium" data-threshold="0.540">Natri (Na) - 0.540μm</option>
+                <option value="copper" data-threshold="0.264">Đồng (Cu) - 0.264μm</option>
+                <option value="silver" data-threshold="0.291">Bạc (Ag) - 0.291μm</option>
+                <option value="platinum" data-threshold="0.220">Platinum (Pt) - 0.220μm</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label class="control-label">Góc nhìn</label>
+            <select class="custom-select" id="viewAngle">
+                <option value="1">Góc nhìn 1: Sóng ánh sáng</option>
+                <option value="2">Góc nhìn 2: Hạt photon</option>
+                <option value="2.1">Góc nhìn 2.1: Cấu trúc nguyên tử</option>
+                <option value="3">Góc nhìn 3: Va chạm Photon-Electron</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <div class="slider-value">
+                <span>Cường độ ánh sáng:</span>
+                <span id="intensityValue">1.0</span>
+            </div>
+            <input type="range" id="intensity" min="0" max="1" step="0.1" value="1">
+        </div>
+
+        <div class="control-group">
+            <div class="slider-value">
+                <span>Bước sóng:</span>
+                <span id="wavelengthValue">0.320μm</span>
+            </div>
+            
+            <div class="status-badge active" id="statusBadge">
+                <span class="status-dot"></span>
+                <span id="statusText">✓ Quang điện</span>
+            </div>
+
+            <div class="slider-value" style="margin-top: 10px;">
+                <span style="font-size: 11px; color: rgba(255,255,255,0.5);">Ngưỡng hiện tại: <span id="thresholdDisplay">0.350μm</span></span>
+            </div>
+            
+            <div style="font-size: 11px; color: #8b5cf6; margin-bottom: 5px;">
+                ■ Tia tử ngoại (0.25-0.40μm)
+            </div>
+
+            <div class="wavelength-bar">
+                <div class="wavelength-gradient"></div>
+                <div class="wavelength-marker" id="wavelengthMarker"></div>
+                <div class="threshold-marker" id="thresholdMarker"></div>
+            </div>
+            <div style="position: relative; height: 20px;">
+                <span class="threshold-label" id="thresholdLabel">Giới hạn QĐ của Kẽm</span>
+            </div>
+
+            <input type="range" id="wavelength" min="0.20" max="0.80" step="0.005" value="0.320" style="margin-top: 10px;">
+        </div>
+
+        <div class="info-section">
+            <div class="info-title">Hướng dẫn:</div>
+            <div class="info-text">
+                Kéo để xoay, cuộn để zoom<br><br>
+                Khi ở góc nhìn (2), click vào tấm kẽm sẽ tự động chuyển vào góc nhìn 2.1 (Cấu trúc nguyên tử)
+            </div>
+        </div>
+
+        <div class="info-section">
+            <div class="info-title">Thông số vật lý:</div>
+            <div class="info-text">
+                Năng lượng photon: <span class="info-highlight" id="photonEnergy">3.88 eV</span><br>
+                Công thoát W: <span class="info-highlight" id="workFunction">4.30 eV</span><br>
+                Động năng K<sub>max</sub>: <span class="info-highlight" id="kineticEnergy">0.00 eV</span><br>
+                Vận tốc e<sup>-</sup>: <span class="info-highlight" id="electronVelocity">0 m/s</span><br>
+                Thế hãm V<sub>h</sub>: <span class="info-highlight" id="stoppingPotential">0 V</span><br>
+                Tần số f: <span class="info-highlight" id="frequencyDisplay">0 Hz</span>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <div class="info-title">Công thức Einstein:</div>
+            <div class="info-text" style="font-family: serif; font-style: italic;">
+                E = hf = W + K<sub>max</sub><br>
+                K<sub>max</sub> = hc/λ - W<br>
+                v = √(2K<sub>max</sub>/m<sub>e</sub>)<br>
+                V<sub>h</sub> = K<sub>max</sub>/e
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel thông tin mô phỏng bên phải -->
+    <div class="info-panel-right" id="infoPanelRight">
+        <div class="info-panel-title">Thông tin mô phỏng</div>
+        <div class="info-row">
+            <span>Số electron phát ra:</span>
+            <span id="electronCount" class="info-value">0</span>
+        </div>
+        <div class="info-row">
+            <span>Góc alpha (°):</span>
+            <span id="alphaAngle" class="info-value">5.0</span>
+        </div>
+        <div class="status-message" id="statusMessage">
+            Đang chờ photon...
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ===================== INITIALIZATION =====================
+        let scene, camera, renderer, controls;
+        let lightSource, colorFilter, metalPlate, electroscope;
+        let photons = [];
+        let electrons = [];
+        let collisionEffects = []; // Hiệu ứng va chạm (Góc nhìn 3)
+        let lightBeam;
+        let waveGeometry;
+        
+        // Simulation statistics
+        let totalElectronsEmitted = 0;
+        let currentView = '1';
+        
+        // View mode flags
+        window.showPhotonParticles = false; // Góc nhìn 1: không hiện hạt
+        window.showWaveEffect = true;       // Góc nhìn 1: hiện sóng
+        window.showCollisionView = false;   // Góc nhìn 3: va chạm cận cảnh
+        
+        // ===================== PHYSICAL CONSTANTS (SI Units) =====================
+        const PHYSICS = {
+            h: 6.62607015e-34,      // Planck constant (J·s)
+            c: 299792458,            // Speed of light (m/s)
+            e: 1.602176634e-19,      // Elementary charge (C)
+            m_e: 9.1093837015e-31,   // Electron mass (kg)
+            hc_eV_um: 1.23984198,    // hc in eV·μm (for convenience)
+            
+            // Work functions in eV (from literature)
+            workFunctions: {
+                'Kẽm': 4.30,        // Zinc
+                'Cesium': 1.95,     // Cesium (lowest)
+                'Natri': 2.28,      // Sodium
+                'Đồng': 4.70,       // Copper
+                'Bạc': 4.26,        // Silver
+                'Platinum': 5.65   // Platinum (highest)
+            }
+        };
+
+        // ===================== PHYSICS CALCULATIONS =====================
+        const PhysicsEngine = {
+            // Năng lượng photon: E = hf = hc/λ
+            // Input: wavelength in μm, Output: energy in eV
+            photonEnergy: function(wavelength_um) {
+                return PHYSICS.hc_eV_um / wavelength_um;
+            },
+            
+            // Tần số ánh sáng: f = c/λ
+            // Input: wavelength in μm, Output: frequency in Hz
+            frequency: function(wavelength_um) {
+                const wavelength_m = wavelength_um * 1e-6;
+                return PHYSICS.c / wavelength_m;
+            },
+            
+            // Bước sóng giới hạn: λ₀ = hc/W
+            // Input: work function in eV, Output: threshold wavelength in μm
+            thresholdWavelength: function(workFunction_eV) {
+                return PHYSICS.hc_eV_um / workFunction_eV;
+            },
+            
+            // Điều kiện xảy ra quang điện: E_photon ≥ W (hay λ ≤ λ₀)
+            isPhotoelectric: function(wavelength_um, workFunction_eV) {
+                const E_photon = this.photonEnergy(wavelength_um);
+                return E_photon >= workFunction_eV;
+            },
+            
+            // Động năng cực đại của electron: K_max = hf - W = hc/λ - W
+            // Input: wavelength in μm, work function in eV
+            // Output: kinetic energy in eV (0 if no photoelectric effect)
+            maxKineticEnergy: function(wavelength_um, workFunction_eV) {
+                const E_photon = this.photonEnergy(wavelength_um);
+                const K_max = E_photon - workFunction_eV;
+                return Math.max(0, K_max);
+            },
+            
+            // Vận tốc cực đại của electron: v = √(2K/m)
+            // Input: kinetic energy in eV, Output: velocity in m/s
+            maxElectronVelocity: function(kineticEnergy_eV) {
+                if (kineticEnergy_eV <= 0) return 0;
+                const K_joules = kineticEnergy_eV * PHYSICS.e;
+                return Math.sqrt(2 * K_joules / PHYSICS.m_e);
+            },
+            
+            // Thế hãm: V_h = K_max / e = (hf - W) / e
+            // Input: kinetic energy in eV, Output: stopping potential in V
+            stoppingPotential: function(kineticEnergy_eV) {
+                return kineticEnergy_eV; // In eV, V_h numerically equals K_max
+            },
+            
+            // Dòng quang điện bão hòa: I = n × e × η
+            // n = số photon/s (tỉ lệ với cường độ)
+            // η = hiệu suất lượng tử (quantum efficiency)
+            // Simplified: I ∝ Intensity (khi có quang điện)
+            photocurrent: function(intensity, isPhotoelectric, quantumEfficiency = 0.1) {
+                if (!isPhotoelectric) return 0;
+                return intensity * quantumEfficiency; // Arbitrary units for visualization
+            },
+            
+            // Chu kỳ sóng: T = 1/f = λ/c
+            wavePeriod: function(wavelength_um) {
+                const wavelength_m = wavelength_um * 1e-6;
+                return wavelength_m / PHYSICS.c;
+            },
+            
+            // Số sóng: k = 2π/λ
+            waveNumber: function(wavelength_um) {
+                const wavelength_m = wavelength_um * 1e-6;
+                return (2 * Math.PI) / wavelength_m;
+            }
+        };
+        
+        // ===================== MÀU SẮC KIM LOẠI =====================
+        // Màu thực tế của các kim loại - giảm metalness để hiện màu rõ
+        const METAL_COLORS = {
+            'Kẽm': { 
+                color: 0xc8d0d4,      // Xám bạc
+                metalness: 0.6,
+                roughness: 0.35,
+                atomColor: 0xa8b0b8
+            },
+            'Đồng': { 
+                color: 0xda8a5c,      // Đồng cam rõ
+                metalness: 0.5,
+                roughness: 0.3,
+                atomColor: 0xcd7f32
+            },
+            'Bạc': { 
+                color: 0xd8d8dc,      // Bạc sáng
+                metalness: 0.7,
+                roughness: 0.2,
+                atomColor: 0xc0c0c0
+            },
+            'Natri': { 
+                color: 0xe8e4dc,      // Trắng ngà
+                metalness: 0.4,
+                roughness: 0.45,
+                atomColor: 0xd5d0c8
+            },
+            'Kali': { 
+                color: 0xdedad2,      // Trắng xám
+                metalness: 0.35,
+                roughness: 0.5,
+                atomColor: 0xccc8c0
+            },
+            'Xesi': { 
+                color: 0xf0d060,      // Vàng rõ
+                metalness: 0.5,
+                roughness: 0.35,
+                atomColor: 0xe8c040
+            }
+        };
+        
+        // ===================== STATE =====================
+        const state = {
+            wavelength: 0.320,      // μm (current wavelength)
+            intensity: 1.0,         // 0-1 (relative intensity)
+            workFunction: 4.30,     // eV (Zinc default)
+            metalName: 'Kẽm',
+            lightType: 'uv',
+            
+            // Computed physics values (updated by updatePhysics())
+            photonEnergy: 0,        // eV
+            frequency: 0,           // Hz
+            thresholdWavelength: 0, // μm
+            isPhotoelectric: false,
+            kineticEnergy: 0,       // eV
+            electronVelocity: 0,    // m/s
+            stoppingPotential: 0,   // V
+            photocurrent: 0         // arbitrary units
+        };
+
+        // Camera positions for different views
+        const cameraViews = {
+            '1': { pos: [0, 2, 12], target: [0, 0, 0] },           // Góc nhìn 1: Sóng ánh sáng
+            '2': { pos: [-3, 2, 8], target: [0, 0, 0] },           // Góc nhìn 2: Hạt photon
+            '2.1': { pos: [8, 1.5, 3], target: [6, 0, 0] },        // Góc nhìn 2.1: Cấu trúc nguyên tử
+            '3': { pos: [5.5, 0.5, 2], target: [6, 0, 0] }         // Góc nhìn 3: Va chạm cận cảnh (nhìn ngang)
+        };
+
+        init();
+        animate();
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a2e); // Màu tối cho phòng lab
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(-6, 3, 10);
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // ===== ÁNH SÁNG PHÒNG THÍ NGHIỆM =====
+            // Ánh sáng môi trường (ambient) - giảm để tăng contrast
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+
+            // Ánh sáng chính từ trên (mô phỏng đèn trần)
+            const mainLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            mainLight.position.set(0, 15, 5);
+            mainLight.castShadow = true;
+            mainLight.shadow.mapSize.width = 2048;
+            mainLight.shadow.mapSize.height = 2048;
+            scene.add(mainLight);
+            
+            // Ánh sáng phụ từ phía trước
+            const fillLight = new THREE.DirectionalLight(0xffffff, 0.3);
+            fillLight.position.set(5, 5, 10);
+            scene.add(fillLight);
+            
+            // Ánh sáng chiếu vào tấm kim loại để nổi bật màu sắc
+            const metalSpotLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            metalSpotLight.position.set(3, 5, 5);
+            metalSpotLight.target.position.set(6, 0, 0);
+            scene.add(metalSpotLight);
+            scene.add(metalSpotLight.target);
+            
+            // Ánh sáng từ phía sau (rim light)
+            const rimLight = new THREE.DirectionalLight(0xffffff, 0.2);
+            rimLight.position.set(-5, 3, -10);
+            scene.add(rimLight);
+
+            // Create lab environment
+            createFloor();
+            createWalls();
+            createLightSource();
+            createColorFilter();
+            createMetalPlate();
+            createElectroscope();
+            createLightBeam();
+            createLabels();
+
+            // Controls (simple orbit)
+            setupControls();
+
+            // Event listeners
+            setupEventListeners();
+
+            // Hide loading
+            setTimeout(() => {
+                document.getElementById('loading').classList.add('hidden');
+            }, 500);
+
+            // Thiết lập giới hạn bước sóng ban đầu cho đèn hồ quang (UV)
+            const wavelengthSlider = document.getElementById('wavelength');
+            wavelengthSlider.min = 0.20;
+            wavelengthSlider.max = 0.40;
+            wavelengthSlider.value = state.wavelength;
+            document.getElementById('wavelengthValue').textContent = state.wavelength.toFixed(3) + 'μm';
+
+            updatePhysics();
+            updateLightAppearance();
+            updateViewMode();
+        }
+
+        function createFloor() {
+            // Sàn phòng thí nghiệm - gạch xám tối
+            const floorGeometry = new THREE.PlaneGeometry(40, 40);
+            
+            // Tạo texture pattern cho sàn gạch
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            // Màu nền gạch tối
+            ctx.fillStyle = '#2d2d35';
+            ctx.fillRect(0, 0, 512, 512);
+            
+            // Vẽ đường kẻ gạch
+            ctx.strokeStyle = '#222228';
+            ctx.lineWidth = 2;
+            const tileSize = 64;
+            for (let i = 0; i <= 512; i += tileSize) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, 512);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(512, i);
+                ctx.stroke();
+            }
+            
+            const floorTexture = new THREE.CanvasTexture(canvas);
+            floorTexture.wrapS = THREE.RepeatWrapping;
+            floorTexture.wrapT = THREE.RepeatWrapping;
+            floorTexture.repeat.set(8, 8);
+            
+            const floorMaterial = new THREE.MeshStandardMaterial({ 
+                map: floorTexture,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -3;
+            scene.add(floor);
+        }
+
+        function createWalls() {
+            // ===== TƯỜNG PHÍA SAU (xa nhất) =====
+            const backWallGeo = new THREE.PlaneGeometry(40, 15);
+            const wallMat = new THREE.MeshStandardMaterial({ 
+                color: 0x3d4555, // Xám tối
+                roughness: 0.9,
+                metalness: 0.05
+            });
+            const backWall = new THREE.Mesh(backWallGeo, wallMat);
+            backWall.position.set(0, 4, -12);
+            scene.add(backWall);
+            
+            // ===== TƯỜNG BÊN TRÁI =====
+            const leftWallGeo = new THREE.PlaneGeometry(30, 15);
+            const leftWall = new THREE.Mesh(leftWallGeo, wallMat);
+            leftWall.position.set(-15, 4, 0);
+            leftWall.rotation.y = Math.PI / 2;
+            scene.add(leftWall);
+            
+            // ===== TƯỜNG BÊN PHẢI =====
+            const rightWallGeo = new THREE.PlaneGeometry(30, 15);
+            const rightWall = new THREE.Mesh(rightWallGeo, wallMat);
+            rightWall.position.set(15, 4, 0);
+            rightWall.rotation.y = -Math.PI / 2;
+            scene.add(rightWall);
+            
+            // ===== TRẦN NHÀ =====
+            const ceilingGeo = new THREE.PlaneGeometry(40, 30);
+            const ceilingMat = new THREE.MeshStandardMaterial({ 
+                color: 0x4a5568, // Xám tối
+                roughness: 0.95,
+                metalness: 0.0
+            });
+            const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.y = 10;
+            scene.add(ceiling);
+            
+            // ===== BÀN QUANG HỌC (OPTICAL BENCH) =====
+            createOpticalBench();
+            
+            // ===== ĐÈN TRẦN =====
+            createCeilingLights();
+            
+            // ===== TỦ KÍNH PHÍA SAU =====
+            createLabCabinet();
+        }
+        
+        function createOpticalBench() {
+            // Thanh ray quang học (optical rail) - thiết bị chuẩn trong phòng thí nghiệm
+            const benchGroup = new THREE.Group();
+            
+            // Thanh ray chính (kim loại bạc)
+            const railGeo = new THREE.BoxGeometry(16, 0.15, 0.4);
+            const railMat = new THREE.MeshStandardMaterial({ 
+                color: 0x9ca3af,
+                roughness: 0.3,
+                metalness: 0.8
+            });
+            const rail = new THREE.Mesh(railGeo, railMat);
+            rail.position.set(-1, -2.85, 0);
+            benchGroup.add(rail);
+            
+            // Rãnh trên ray
+            const grooveGeo = new THREE.BoxGeometry(15.5, 0.05, 0.15);
+            const grooveMat = new THREE.MeshStandardMaterial({ 
+                color: 0x4b5563,
+                roughness: 0.2,
+                metalness: 0.9
+            });
+            const groove = new THREE.Mesh(grooveGeo, grooveMat);
+            groove.position.set(-1, -2.77, 0);
+            benchGroup.add(groove);
+            
+            // Chân đỡ ray (2 chân)
+            const legMat = new THREE.MeshStandardMaterial({ 
+                color: 0x374151,
+                roughness: 0.5,
+                metalness: 0.6
+            });
+            
+            [-7, 5].forEach(x => {
+                // Chân dọc
+                const legGeo = new THREE.BoxGeometry(0.3, 0.5, 0.8);
+                const leg = new THREE.Mesh(legGeo, legMat);
+                leg.position.set(x, -2.75, 0);
+                benchGroup.add(leg);
+                
+                // Đế chân
+                const footGeo = new THREE.BoxGeometry(0.6, 0.1, 1.2);
+                const foot = new THREE.Mesh(footGeo, legMat);
+                foot.position.set(x, -2.95, 0);
+                benchGroup.add(foot);
+            });
+            
+            // Thước đo trên ray (vạch chia)
+            const scaleMat = new THREE.MeshBasicMaterial({ color: 0x1f2937 });
+            for (let i = -6; i <= 6; i++) {
+                const tickGeo = new THREE.BoxGeometry(0.02, 0.02, 0.35);
+                const tick = new THREE.Mesh(tickGeo, scaleMat);
+                tick.position.set(i - 1, -2.76, 0);
+                benchGroup.add(tick);
+            }
+            
+            scene.add(benchGroup);
+        }
+        
+        function createCeilingLights() {
+            // Đèn huỳnh quang trần
+            const lightFixtures = [
+                [-5, 9.5, -3],
+                [5, 9.5, -3]
+            ];
+            
+            lightFixtures.forEach(pos => {
+                // Khung đèn
+                const fixtureGeo = new THREE.BoxGeometry(3, 0.1, 0.8);
+                const fixtureMat = new THREE.MeshStandardMaterial({ 
+                    color: 0xffffff,
+                    roughness: 0.5
+                });
+                const fixture = new THREE.Mesh(fixtureGeo, fixtureMat);
+                fixture.position.set(...pos);
+                scene.add(fixture);
+                
+                // Ánh sáng từ đèn trần
+                const ceilingLight = new THREE.RectAreaLight(0xffffff, 2, 2.8, 0.6);
+                ceilingLight.position.set(pos[0], pos[1] - 0.1, pos[2]);
+                ceilingLight.rotation.x = Math.PI / 2;
+                scene.add(ceilingLight);
+            });
+        }
+        
+        function createLabCabinet() {
+            // Tủ kính phía sau
+            const cabinetGroup = new THREE.Group();
+            
+            // Khung tủ
+            const frameMat = new THREE.MeshStandardMaterial({ 
+                color: 0x374151,
+                roughness: 0.5,
+                metalness: 0.3
+            });
+            
+            // Khung dọc
+            const frameGeo = new THREE.BoxGeometry(0.1, 4, 0.1);
+            [[-3, 0], [3, 0]].forEach(([x, z]) => {
+                const frame = new THREE.Mesh(frameGeo, frameMat);
+                frame.position.set(x, 0, z);
+                cabinetGroup.add(frame);
+            });
+            
+            // Khung ngang
+            const hFrameGeo = new THREE.BoxGeometry(6, 0.1, 0.1);
+            [-2, 2].forEach(y => {
+                const frame = new THREE.Mesh(hFrameGeo, frameMat);
+                frame.position.set(0, y, 0);
+                cabinetGroup.add(frame);
+            });
+            
+            // Kính (trong suốt)
+            const glassGeo = new THREE.PlaneGeometry(5.8, 3.8);
+            const glassMat = new THREE.MeshStandardMaterial({ 
+                color: 0x88ccff,
+                transparent: true,
+                opacity: 0.15,
+                roughness: 0.1,
+                metalness: 0.9
+            });
+            const glass = new THREE.Mesh(glassGeo, glassMat);
+            glass.position.z = 0.05;
+            cabinetGroup.add(glass);
+            
+            // Kệ trong tủ
+            const shelfGeo = new THREE.BoxGeometry(5.6, 0.05, 0.8);
+            const shelfMat = new THREE.MeshStandardMaterial({ color: 0x4b5563 });
+            [-0.5, 1].forEach(y => {
+                const shelf = new THREE.Mesh(shelfGeo, shelfMat);
+                shelf.position.set(0, y, -0.3);
+                cabinetGroup.add(shelf);
+            });
+            
+            // Chai lọ trang trí trên kệ
+            createLabBottles(cabinetGroup);
+            
+            cabinetGroup.position.set(10, 1, -11);
+            scene.add(cabinetGroup);
+        }
+        
+        function createLabBottles(parent) {
+            const bottlePositions = [
+                [-2, -0.2, -0.3, 0x3b82f6], // Xanh dương
+                [-1, -0.2, -0.3, 0x10b981], // Xanh lá
+                [0, -0.2, -0.3, 0xf59e0b],  // Vàng
+                [1, -0.2, -0.3, 0xef4444],  // Đỏ
+                [-1.5, 1.3, -0.3, 0x8b5cf6], // Tím
+                [0.5, 1.3, -0.3, 0x06b6d4],  // Cyan
+            ];
+            
+            bottlePositions.forEach(([x, y, z, color]) => {
+                // Thân chai
+                const bottleGeo = new THREE.CylinderGeometry(0.12, 0.15, 0.5, 12);
+                const bottleMat = new THREE.MeshStandardMaterial({ 
+                    color: color,
+                    transparent: true,
+                    opacity: 0.7,
+                    roughness: 0.2
+                });
+                const bottle = new THREE.Mesh(bottleGeo, bottleMat);
+                bottle.position.set(x, y, z);
+                parent.add(bottle);
+                
+                // Nắp chai
+                const capGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.1, 12);
+                const capMat = new THREE.MeshStandardMaterial({ color: 0x1f2937 });
+                const cap = new THREE.Mesh(capGeo, capMat);
+                cap.position.set(x, y + 0.3, z);
+                parent.add(cap);
+            });
+        }
+
+        function createLightSource() {
+            lightSource = new THREE.Group();
+            lightSource.name = 'lightSourceGroup';
+            
+            // Tạo đèn hồ quang (mặc định)
+            createArcLamp();
+            
+            lightSource.position.set(-7, 0, 0);
+            scene.add(lightSource);
+        }
+
+        function createArcLamp() {
+            // Clear existing lamp parts
+            while(lightSource.children.length > 0) {
+                lightSource.remove(lightSource.children[0]);
+            }
+            
+            // Base stand (black cylinder at bottom)
+            const standBaseGeo = new THREE.CylinderGeometry(0.6, 0.7, 0.2, 32);
+            const standBaseMat = new THREE.MeshStandardMaterial({ 
+                color: 0x111111,
+                metalness: 0.3,
+                roughness: 0.7
+            });
+            const standBase = new THREE.Mesh(standBaseGeo, standBaseMat);
+            standBase.position.y = -2.9;
+            lightSource.add(standBase);
+
+            // Vertical pole (black)
+            const poleGeo = new THREE.CylinderGeometry(0.08, 0.08, 3, 16);
+            const poleMat = new THREE.MeshStandardMaterial({ 
+                color: 0x111111,
+                metalness: 0.5,
+                roughness: 0.5
+            });
+            const pole = new THREE.Mesh(poleGeo, poleMat);
+            pole.position.y = -1.3;
+            lightSource.add(pole);
+
+            // Horizontal arm
+            const armGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.8, 16);
+            const arm = new THREE.Mesh(armGeo, poleMat);
+            arm.rotation.z = Math.PI / 2;
+            arm.position.set(0.3, 0, 0);
+            lightSource.add(arm);
+
+            // Arc lamp housing (dark cylinder)
+            const housingGeo = new THREE.CylinderGeometry(0.25, 0.3, 0.6, 16);
+            const housingMat = new THREE.MeshStandardMaterial({ 
+                color: 0x222222,
+                metalness: 0.6,
+                roughness: 0.4
+            });
+            const housing = new THREE.Mesh(housingGeo, housingMat);
+            housing.rotation.z = Math.PI / 2;
+            housing.position.set(0.9, 0, 0);
+            lightSource.add(housing);
+
+            // Glowing bulb (white sphere)
+            const bulbGeo = new THREE.SphereGeometry(0.35, 32, 32);
+            const bulbMat = new THREE.MeshBasicMaterial({ 
+                color: 0xffffff,
+                transparent: false
+            });
+            const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+            bulb.position.set(1.3, 0, 0);
+            bulb.name = 'bulb';
+            lightSource.add(bulb);
+
+            // Glow effect around bulb
+            const glowGeo = new THREE.SphereGeometry(0.5, 32, 32);
+            const glowMat = new THREE.MeshBasicMaterial({ 
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.3
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            glow.position.set(1.3, 0, 0);
+            glow.name = 'glow';
+            lightSource.add(glow);
+            
+            // Không thêm point light để tránh chiếu sáng sàn
+        }
+
+        function createFlashlight() {
+            // Clear existing lamp parts
+            while(lightSource.children.length > 0) {
+                lightSource.remove(lightSource.children[0]);
+            }
+            
+            // ===== GIÁ ĐỠ ĐÈN PIN TRÊN RAY QUANG HỌC =====
+            const holderMat = new THREE.MeshStandardMaterial({ 
+                color: 0x1f2937,
+                roughness: 0.4,
+                metalness: 0.6
+            });
+            
+            // Đế trượt trên ray
+            const slideBaseGeo = new THREE.BoxGeometry(0.6, 0.15, 0.5);
+            const slideBase = new THREE.Mesh(slideBaseGeo, holderMat);
+            slideBase.position.set(0.5, -2.85, 0);
+            lightSource.add(slideBase);
+            
+            // Cột đứng chính
+            const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.0, 16);
+            const post = new THREE.Mesh(postGeo, holderMat);
+            post.position.set(0.5, -1.3, 0);
+            lightSource.add(post);
+            
+            // Thanh ngang đỡ đèn
+            const armGeo = new THREE.BoxGeometry(1.2, 0.1, 0.15);
+            const arm = new THREE.Mesh(armGeo, holderMat);
+            arm.position.set(0.9, 0.2, 0);
+            lightSource.add(arm);
+            
+            // Kẹp giữ đèn (2 cái hình chữ U)
+            const clampMat = new THREE.MeshStandardMaterial({ 
+                color: 0x374151,
+                roughness: 0.3,
+                metalness: 0.7
+            });
+            
+            // Kẹp sau
+            const clamp1Geo = new THREE.TorusGeometry(0.28, 0.04, 8, 16, Math.PI);
+            const clamp1 = new THREE.Mesh(clamp1Geo, clampMat);
+            clamp1.rotation.x = Math.PI / 2;
+            clamp1.rotation.z = Math.PI / 2;
+            clamp1.position.set(0.2, 0, 0);
+            lightSource.add(clamp1);
+            
+            // Kẹp trước
+            const clamp2 = new THREE.Mesh(clamp1Geo, clampMat);
+            clamp2.rotation.x = Math.PI / 2;
+            clamp2.rotation.z = Math.PI / 2;
+            clamp2.position.set(0.9, 0, 0);
+            lightSource.add(clamp2);
+            
+            // ===== THÂN ĐÈN PIN =====
+            const bodyGeo = new THREE.CylinderGeometry(0.2, 0.25, 1.5, 32);
+            const bodyMat = new THREE.MeshStandardMaterial({ 
+                color: 0x222222,
+                metalness: 0.7,
+                roughness: 0.3
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.rotation.z = Math.PI / 2;
+            body.position.set(0.5, 0, 0);
+            lightSource.add(body);
+
+            // Đầu đèn (phần rộng)
+            const headGeo = new THREE.CylinderGeometry(0.35, 0.25, 0.4, 32);
+            const headMat = new THREE.MeshStandardMaterial({ 
+                color: 0x333333,
+                metalness: 0.6,
+                roughness: 0.4
+            });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.rotation.z = Math.PI / 2;
+            head.position.set(1.25, 0, 0);
+            lightSource.add(head);
+
+            // Mặt kính
+            const lensGeo = new THREE.CircleGeometry(0.3, 32);
+            const lensMat = new THREE.MeshBasicMaterial({ 
+                color: 0xffffcc,
+                transparent: true,
+                opacity: 0.8,
+                side: THREE.DoubleSide
+            });
+            const lens = new THREE.Mesh(lensGeo, lensMat);
+            lens.rotation.y = Math.PI / 2;
+            lens.position.set(1.46, 0, 0);
+            lens.name = 'bulb';
+            lightSource.add(lens);
+
+            // Hiệu ứng phát sáng
+            const glowGeo = new THREE.SphereGeometry(0.4, 32, 32);
+            const glowMat = new THREE.MeshBasicMaterial({ 
+                color: 0xffffaa,
+                transparent: true,
+                opacity: 0.25
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            glow.position.set(1.5, 0, 0);
+            glow.name = 'glow';
+            lightSource.add(glow);
+
+            // Vòng phản xạ
+            const ringGeo = new THREE.TorusGeometry(0.32, 0.03, 8, 32);
+            const ringMat = new THREE.MeshStandardMaterial({ 
+                color: 0x888888,
+                metalness: 0.9,
+                roughness: 0.2
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.y = Math.PI / 2;
+            ring.position.set(1.45, 0, 0);
+            lightSource.add(ring);
+        }
+
+        function switchLampType(type) {
+            if (type === 'uv') {
+                createArcLamp();
+                createArcLampBeam();
+                const lampLabel = document.getElementById('label-lamp');
+                if (lampLabel) lampLabel.textContent = 'Đèn hồ quang';
+            } else if (type === 'visible') {
+                createFlashlight();
+                createFlashlightBeam();
+                const lampLabel = document.getElementById('label-lamp');
+                if (lampLabel) lampLabel.textContent = 'Đèn pin';
+            } else {
+                // Infrared - dùng flashlight model
+                createFlashlight();
+                createFlashlightBeam();
+                const lampLabel = document.getElementById('label-lamp');
+                if (lampLabel) lampLabel.textContent = 'Đèn hồng ngoại';
+            }
+            updateLightAppearance();
+        }
+
+        function createColorFilter() {
+            colorFilter = new THREE.Group();
+            
+            // ===== GIÁ ĐỠ KÍNH LỌC (FILTER HOLDER) =====
+            const holderMat = new THREE.MeshStandardMaterial({ 
+                color: 0x1f2937,
+                roughness: 0.4,
+                metalness: 0.6
+            });
+            
+            // Đế trượt trên ray quang học
+            const slideBaseGeo = new THREE.BoxGeometry(0.5, 0.15, 0.5);
+            const slideBase = new THREE.Mesh(slideBaseGeo, holderMat);
+            slideBase.position.set(0, -2.85, 0);
+            colorFilter.add(slideBase);
+            
+            // Cột đứng (ngắn hơn, chỉ đến mép dưới kính)
+            const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 2.2, 16);
+            const post = new THREE.Mesh(postGeo, holderMat);
+            post.position.set(0, -1.7, 0);
+            colorFilter.add(post);
+            
+            // Thanh ngang nối cột với khung kính
+            const armGeo = new THREE.BoxGeometry(0.15, 0.08, 0.08);
+            const arm = new THREE.Mesh(armGeo, holderMat);
+            arm.position.set(0.05, -0.55, 0);
+            colorFilter.add(arm);
+            
+            // ===== KHUNG KÍNH LỌC =====
+            const frameMat = new THREE.MeshStandardMaterial({ 
+                color: 0x2a2a2a,
+                roughness: 0.3,
+                metalness: 0.5
+            });
+            
+            // Khung viền (4 thanh mỏng)
+            const frameThickness = 0.06;
+            const frameWidth = 1.5;
+            const frameHeight = 1.5;
+            
+            // Viền trên
+            const topFrameGeo = new THREE.BoxGeometry(0.04, frameThickness, frameWidth + frameThickness * 2);
+            const topFrame = new THREE.Mesh(topFrameGeo, frameMat);
+            topFrame.position.set(0.05, frameHeight/2 + 0.2, 0);
+            colorFilter.add(topFrame);
+            
+            // Viền dưới
+            const bottomFrame = new THREE.Mesh(topFrameGeo, frameMat);
+            bottomFrame.position.set(0.05, -frameHeight/2 + 0.2, 0);
+            colorFilter.add(bottomFrame);
+            
+            // Viền trái
+            const sideFrameGeo = new THREE.BoxGeometry(0.04, frameHeight, frameThickness);
+            const leftFrame = new THREE.Mesh(sideFrameGeo, frameMat);
+            leftFrame.position.set(0.05, 0.2, frameWidth/2);
+            colorFilter.add(leftFrame);
+            
+            // Viền phải
+            const rightFrame = new THREE.Mesh(sideFrameGeo, frameMat);
+            rightFrame.position.set(0.05, 0.2, -frameWidth/2);
+            colorFilter.add(rightFrame);
+            
+            // ===== KÍNH LỌC MÀU - TRONG SUỐT =====
+            const filterGeo = new THREE.BoxGeometry(0.02, frameHeight - 0.05, frameWidth - 0.05);
+            const filterMat = new THREE.MeshBasicMaterial({ 
+                color: 0xaa44ff,
+                transparent: true,
+                opacity: 0.5,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const filterGlass = new THREE.Mesh(filterGeo, filterMat);
+            filterGlass.name = 'filterGlass';
+            filterGlass.position.set(0.05, 0.2, 0);
+            colorFilter.add(filterGlass);
+
+            colorFilter.position.set(1, 0, 0);
+            scene.add(colorFilter);
+        }
+
+        function createMetalPlate() {
+            const metalPlateGroup = new THREE.Group();
+            metalPlateGroup.name = 'metalPlateGroup';
+            
+            // Lấy màu kim loại hiện tại
+            const metalProps = METAL_COLORS[state.metalName] || METAL_COLORS['Kẽm'];
+            
+            // ===== TẤM KIM LOẠI DẠNG ĐẶC (hiển thị ở góc nhìn 1, 2) =====
+            const solidPlate = new THREE.Group();
+            solidPlate.name = 'solidPlate';
+            
+            const plateGeo = new THREE.BoxGeometry(0.2, 2.5, 2);
+            const plateMat = new THREE.MeshStandardMaterial({ 
+                color: metalProps.color,
+                metalness: metalProps.metalness,
+                roughness: metalProps.roughness
+            });
+            metalPlate = new THREE.Mesh(plateGeo, plateMat);
+            metalPlate.position.y = 0;
+            solidPlate.add(metalPlate);
+            metalPlateGroup.add(solidPlate);
+            
+            // ===== TẤM KIM LOẠI DẠNG NGUYÊN TỬ (hiển thị ở góc nhìn 2.1) =====
+            const atomicPlate = new THREE.Group();
+            atomicPlate.name = 'atomicPlate';
+            atomicPlate.visible = false; // Mặc định ẩn
+            
+            // Tạo lưới nguyên tử
+            const atomRadius = 0.12;
+            const atomSpacing = 0.35;
+            const rows = 7;
+            const cols = 6;
+            const atomMat = new THREE.MeshStandardMaterial({ 
+                color: metalProps.atomColor,
+                metalness: metalProps.metalness,
+                roughness: metalProps.roughness + 0.1
+            });
+            
+            // Lưu trữ vị trí nguyên tử để kiểm tra va chạm
+            window.atomPositions = [];
+            
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const atomGeo = new THREE.SphereGeometry(atomRadius, 16, 16);
+                    const atom = new THREE.Mesh(atomGeo, atomMat.clone());
+                    
+                    // Vị trí nguyên tử trong lưới
+                    const y = (row - rows/2 + 0.5) * atomSpacing;
+                    const z = (col - cols/2 + 0.5) * atomSpacing;
+                    // Thêm offset cho hàng chẵn (cấu trúc lục giác)
+                    const xOffset = (row % 2) * atomSpacing * 0.5;
+                    
+                    atom.position.set(0, y, z + (row % 2) * atomSpacing * 0.3);
+                    atom.name = `atom_${row}_${col}`;
+                    atomicPlate.add(atom);
+                    
+                    // Lưu vị trí tuyệt đối
+                    window.atomPositions.push({
+                        x: 6, // Vị trí X của tấm kim loại
+                        y: y, // Đã bỏ offset 0.2
+                        z: z + (row % 2) * atomSpacing * 0.3,
+                        radius: atomRadius
+                    });
+                    
+                    // Thêm electron quay quanh (orbital)
+                    const electronOrbit = new THREE.Group();
+                    electronOrbit.name = `orbit_${row}_${col}`;
+                    
+                    // 2-3 electron mỗi nguyên tử
+                    const numElectrons = 2 + Math.floor(Math.random() * 2);
+                    for (let e = 0; e < numElectrons; e++) {
+                        const eGeo = new THREE.SphereGeometry(0.03, 8, 8);
+                        const eMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+                        const electronMesh = new THREE.Mesh(eGeo, eMat);
+                        
+                        const orbitRadius = atomRadius * 1.5;
+                        const angle = (e / numElectrons) * Math.PI * 2;
+                        electronMesh.position.set(
+                            orbitRadius * Math.cos(angle),
+                            orbitRadius * Math.sin(angle) * 0.5,
+                            orbitRadius * Math.sin(angle) * 0.5
+                        );
+                        electronMesh.userData = { 
+                            orbitRadius, 
+                            angle: angle,
+                            speed: 0.02 + Math.random() * 0.02,
+                            atomRow: row,
+                            atomCol: col
+                        };
+                        electronOrbit.add(electronMesh);
+                    }
+                    
+                    electronOrbit.position.copy(atom.position);
+                    atomicPlate.add(electronOrbit);
+                }
+            }
+            
+            // Khung viền cho atomic view
+            const borderGeo = new THREE.BoxGeometry(0.05, 2.6, 2.2);
+            const borderMat = new THREE.MeshStandardMaterial({ 
+                color: 0x333344,
+                transparent: true,
+                opacity: 0.3
+            });
+            const border = new THREE.Mesh(borderGeo, borderMat);
+            atomicPlate.add(border);
+            
+            metalPlateGroup.add(atomicPlate);
+
+            // ===== GIÁ ĐỠ TẤM KIM LOẠI =====
+            const holderMat = new THREE.MeshStandardMaterial({ 
+                color: 0x1f2937,
+                roughness: 0.4,
+                metalness: 0.6
+            });
+            
+            // Đế trượt trên ray quang học
+            const slideBaseGeo = new THREE.BoxGeometry(0.6, 0.15, 0.5);
+            const slideBase = new THREE.Mesh(slideBaseGeo, holderMat);
+            slideBase.position.set(0, -2.85, 0);
+            metalPlateGroup.add(slideBase);
+            
+            // Cột đứng chính
+            const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.3, 16);
+            const post = new THREE.Mesh(postGeo, holderMat);
+            post.position.set(0, -1.1, 0);
+            metalPlateGroup.add(post);
+            
+            // Kẹp giữ tấm kim loại
+            const clampMat = new THREE.MeshStandardMaterial({ 
+                color: 0x374151,
+                roughness: 0.3,
+                metalness: 0.7
+            });
+            
+            // Thanh kẹp ngang
+            const clampGeo = new THREE.BoxGeometry(0.3, 0.12, 2.2);
+            const clampTop = new THREE.Mesh(clampGeo, clampMat);
+            clampTop.position.set(-0.05, 1.35, 0);
+            metalPlateGroup.add(clampTop);
+            
+            const clampBottom = new THREE.Mesh(clampGeo, clampMat);
+            clampBottom.position.set(-0.05, -0.95, 0);
+            metalPlateGroup.add(clampBottom);
+
+            metalPlateGroup.position.set(6, 0, 0);
+            scene.add(metalPlateGroup);
+        }
+
+        // Chuyển đổi giữa dạng đặc và nguyên tử
+        function setMetalPlateView(isAtomic) {
+            const metalPlateGroup = scene.getObjectByName('metalPlateGroup');
+            if (metalPlateGroup) {
+                const solidPlate = metalPlateGroup.getObjectByName('solidPlate');
+                const atomicPlate = metalPlateGroup.getObjectByName('atomicPlate');
+                
+                if (solidPlate) solidPlate.visible = !isAtomic;
+                if (atomicPlate) atomicPlate.visible = isAtomic;
+            }
+        }
+        
+        // Cập nhật màu tấm kim loại theo loại kim loại
+        function updateMetalPlateColor() {
+            const metalProps = METAL_COLORS[state.metalName] || METAL_COLORS['Kẽm'];
+            
+            // Cập nhật tấm kim loại đặc
+            if (metalPlate && metalPlate.material) {
+                metalPlate.material.color.setHex(metalProps.color);
+                metalPlate.material.metalness = metalProps.metalness;
+                metalPlate.material.roughness = metalProps.roughness;
+                metalPlate.material.needsUpdate = true;
+            }
+            
+            // Cập nhật các nguyên tử trong dạng atomic
+            const metalPlateGroup = scene.getObjectByName('metalPlateGroup');
+            if (metalPlateGroup) {
+                const atomicPlate = metalPlateGroup.getObjectByName('atomicPlate');
+                if (atomicPlate) {
+                    atomicPlate.children.forEach(child => {
+                        if (child.name && child.name.startsWith('atom_')) {
+                            child.material.color.setHex(metalProps.atomColor);
+                            child.material.metalness = metalProps.metalness;
+                            child.material.roughness = metalProps.roughness + 0.1;
+                            child.material.needsUpdate = true;
+                        }
+                    });
+                }
+            }
+        }
+
+        // Animate electrons orbiting atoms
+        function animateAtomicElectrons() {
+            const metalPlateGroup = scene.getObjectByName('metalPlateGroup');
+            if (!metalPlateGroup) return;
+            
+            const atomicPlate = metalPlateGroup.getObjectByName('atomicPlate');
+            if (!atomicPlate || !atomicPlate.visible) return;
+            
+            atomicPlate.children.forEach(child => {
+                if (child.name && child.name.startsWith('orbit_')) {
+                    child.children.forEach(electron => {
+                        if (electron.userData && electron.userData.orbitRadius) {
+                            electron.userData.angle += electron.userData.speed;
+                            const r = electron.userData.orbitRadius;
+                            const a = electron.userData.angle;
+                            electron.position.set(
+                                r * Math.cos(a) * 0.3,
+                                r * Math.sin(a),
+                                r * Math.cos(a) * 0.7
+                            );
+                        }
+                    });
+                }
+            });
+        }
+
+        function createElectroscope() {
+            electroscope = new THREE.Group();
+
+            // Glass dome (hemisphere)
+            const domeGeo = new THREE.SphereGeometry(0.9, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+            const domeMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.15,
+                roughness: 0.1,
+                side: THREE.DoubleSide
+            });
+            const dome = new THREE.Mesh(domeGeo, domeMat);
+            dome.position.y = -0.15;
+            dome.rotation.x = Math.PI;
+            electroscope.add(dome);
+
+            // Flat base plate
+            const baseGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.1, 32);
+            const baseMat = new THREE.MeshStandardMaterial({ 
+                color: 0x333333,
+                metalness: 0.5
+            });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = -0.15;
+            electroscope.add(base);
+
+            // Central rod (gold colored)
+            const centralRodGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.0);
+            const centralRodMat = new THREE.MeshStandardMaterial({ 
+                color: 0xddaa00,
+                metalness: 0.9
+            });
+            const centralRod = new THREE.Mesh(centralRodGeo, centralRodMat);
+            centralRod.position.y = -0.6;
+            electroscope.add(centralRod);
+
+            // Gold leaves (will animate when charged)
+            const leafGeo = new THREE.PlaneGeometry(0.12, 0.5);
+            const leafMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffd700,
+                side: THREE.DoubleSide,
+                metalness: 0.8
+            });
+
+            const leaf1 = new THREE.Mesh(leafGeo, leafMat);
+            leaf1.position.set(0.06, -1.0, 0);
+            leaf1.rotation.z = 0;
+            leaf1.name = 'leaf1';
+            electroscope.add(leaf1);
+
+            const leaf2 = new THREE.Mesh(leafGeo, leafMat);
+            leaf2.position.set(-0.06, -1.0, 0);
+            leaf2.rotation.z = 0;
+            leaf2.name = 'leaf2';
+            electroscope.add(leaf2);
+
+            // Top connection disk
+            const diskGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.08, 32);
+            const diskMat = new THREE.MeshStandardMaterial({ 
+                color: 0xddaa00,
+                metalness: 0.9
+            });
+            const disk = new THREE.Mesh(diskGeo, diskMat);
+            disk.position.y = -0.1;
+            electroscope.add(disk);
+
+            electroscope.position.set(6, -3.0, 0);
+            scene.add(electroscope);
+        }
+
+        function createLightBeam() {
+            // Mặc định tạo cho đèn hồ quang
+            createArcLampBeam();
+        }
+
+        function createArcLampBeam() {
+            // ========== ĐÈN HỒ QUANG - CHÙM PHÂN KỲ ==========
+            // Chùm sáng phân kỳ LIÊN TỤC từ nguồn đến kim loại
+            
+            clearLightBeams();
+            
+            const sourceX = -5.7;
+            const filterX = 1;       // Vị trí kính lọc
+            const targetX = 6;
+            const beamY = 0.0;       // Điều chỉnh theo vị trí mới
+            
+            // Tính bán kính tại các vị trí (phân kỳ tuyến tính)
+            const radiusAtSource = 0.05;
+            const radiusAtTarget = 1.8;
+            const totalDist = targetX - sourceX;
+            const filterDist = filterX - sourceX;
+            const radiusAtFilter = radiusAtSource + (radiusAtTarget - radiusAtSource) * (filterDist / totalDist);
+            
+            // CylinderGeometry(radiusTop, radiusBottom, height)
+            // Khi rotation.z = PI/2:
+            //   - radiusTop nằm ở phía +X (phải)
+            //   - radiusBottom nằm ở phía -X (trái)
+            // Muốn phân kỳ: NHỎ bên trái → LỚN bên phải
+            // → radiusBottom = NHỎ, radiusTop = LỚN
+            
+            // ===== ĐOẠN 1: Nguồn → Kính lọc (MÀU NGUỒN) =====
+            const length1 = filterX - sourceX;
+            // radiusBottom (trái/nguồn) = nhỏ, radiusTop (phải/filter) = lớn hơn
+            const beam1Geo = new THREE.CylinderGeometry(radiusAtFilter, radiusAtSource, length1, 32, 1, true);
+            const beam1Mat = new THREE.MeshBasicMaterial({ 
+                color: 0xccccff,
+                transparent: true,
+                opacity: 0.07,
+                side: THREE.DoubleSide
+            });
+            const beam1 = new THREE.Mesh(beam1Geo, beam1Mat);
+            beam1.rotation.z = -Math.PI / 2; // Xoay ngược để radiusTop ở bên phải
+            beam1.position.set((sourceX + filterX) / 2, beamY, 0);
+            beam1.name = 'beam1';
+            scene.add(beam1);
+            lightBeam = beam1;
+            
+            // ===== ĐOẠN 2: Kính lọc → Kim loại (MÀU ĐÃ LỌC) =====
+            const length2 = targetX - filterX;
+            // radiusBottom (trái/filter) = trung bình, radiusTop (phải/target) = lớn nhất
+            const beam2Geo = new THREE.CylinderGeometry(radiusAtTarget, radiusAtFilter, length2, 32, 1, true);
+            const beam2Mat = new THREE.MeshBasicMaterial({ 
+                color: 0xaa55ff,
+                transparent: true,
+                opacity: 0.07,
+                side: THREE.DoubleSide
+            });
+            const beam2 = new THREE.Mesh(beam2Geo, beam2Mat);
+            beam2.rotation.z = -Math.PI / 2; // Xoay ngược
+            beam2.position.set((filterX + targetX) / 2, beamY, 0);
+            beam2.name = 'beam2';
+            scene.add(beam2);
+
+            // Tia sáng biên
+            createDivergingRays(sourceX, filterX, targetX, beamY, radiusAtFilter, radiusAtTarget);
+            
+            // Sóng ánh sáng
+            createWaveLine();
+        }
+
+        function createFlashlightBeam() {
+            // ========== ĐÈN PIN - CHÙM SONG SONG ==========
+            
+            clearLightBeams();
+            
+            const sourceX = -5.5;
+            const filterX = 1;
+            const targetX = 6;
+            const beamY = 0.0;      // Điều chỉnh theo vị trí mới
+            const beamRadius = 0.4;
+            
+            // ===== ĐOẠN 1: Nguồn → Kính lọc (MÀU NGUỒN) =====
+            const length1 = filterX - sourceX;
+            const beam1Geo = new THREE.CylinderGeometry(beamRadius, beamRadius, length1, 32, 1, true);
+            const beam1Mat = new THREE.MeshBasicMaterial({ 
+                color: 0xffffee,
+                transparent: true,
+                opacity: 0.06,
+                side: THREE.DoubleSide
+            });
+            const beam1 = new THREE.Mesh(beam1Geo, beam1Mat);
+            beam1.rotation.z = -Math.PI / 2;
+            beam1.position.set((sourceX + filterX) / 2, beamY, 0);
+            beam1.name = 'beam1';
+            scene.add(beam1);
+            lightBeam = beam1;
+            
+            // ===== ĐOẠN 2: Kính lọc → Kim loại (MÀU ĐÃ LỌC) =====
+            const length2 = targetX - filterX;
+            const beam2Geo = new THREE.CylinderGeometry(beamRadius, beamRadius, length2, 32, 1, true);
+            const beam2Mat = new THREE.MeshBasicMaterial({ 
+                color: 0x44dd44,
+                transparent: true,
+                opacity: 0.06,
+                side: THREE.DoubleSide
+            });
+            const beam2 = new THREE.Mesh(beam2Geo, beam2Mat);
+            beam2.rotation.z = -Math.PI / 2;
+            beam2.position.set((filterX + targetX) / 2, beamY, 0);
+            beam2.name = 'beam2';
+            scene.add(beam2);
+
+            // Tia sáng biên
+            createParallelRays(sourceX, filterX, targetX, beamY, beamRadius);
+            
+            // Sóng ánh sáng
+            createWaveLine();
+        }
+
+        function clearLightBeams() {
+            const objectsToRemove = [];
+            scene.traverse((obj) => {
+                if (obj.name && (obj.name.startsWith('beam') || obj.name.startsWith('edgeRay') || obj.name.startsWith('waveLine'))) {
+                    objectsToRemove.push(obj);
+                }
+            });
+            objectsToRemove.forEach(obj => scene.remove(obj));
+        }
+
+        function createDivergingRays(sourceX, filterX, targetX, beamY, radiusAtFilter, radiusAtTarget) {
+            // Tia phân kỳ: chia thành 2 đoạn màu khác nhau
+            const sourceColor = new THREE.Color(0xccccff); // Màu nguồn
+            const filteredColor = getFilteredColor(); // Màu đã lọc
+            
+            const yMultipliers = [1, -1, 0.6, -0.6];
+            yMultipliers.forEach((mult, index) => {
+                // Đoạn 1: Nguồn → Kính lọc (màu nguồn)
+                const ray1Mat = new THREE.LineBasicMaterial({ 
+                    color: sourceColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points1 = [
+                    new THREE.Vector3(sourceX, beamY, 0),
+                    new THREE.Vector3(filterX, beamY + radiusAtFilter * mult, 0)
+                ];
+                const geo1 = new THREE.BufferGeometry().setFromPoints(points1);
+                const line1 = new THREE.Line(geo1, ray1Mat);
+                line1.name = 'edgeRay1_' + index;
+                scene.add(line1);
+                
+                // Đoạn 2: Kính lọc → Kim loại (màu đã lọc)
+                const ray2Mat = new THREE.LineBasicMaterial({ 
+                    color: filteredColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points2 = [
+                    new THREE.Vector3(filterX, beamY + radiusAtFilter * mult, 0),
+                    new THREE.Vector3(targetX, beamY + radiusAtTarget * mult, 0)
+                ];
+                const geo2 = new THREE.BufferGeometry().setFromPoints(points2);
+                const line2 = new THREE.Line(geo2, ray2Mat);
+                line2.name = 'edgeRay2_' + index;
+                scene.add(line2);
+            });
+            
+            // Tia theo trục Z
+            const zMultipliers = [0.7, -0.7];
+            zMultipliers.forEach((mult, index) => {
+                // Đoạn 1
+                const ray1Mat = new THREE.LineBasicMaterial({ 
+                    color: sourceColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points1 = [
+                    new THREE.Vector3(sourceX, beamY, 0),
+                    new THREE.Vector3(filterX, beamY, radiusAtFilter * mult)
+                ];
+                const geo1 = new THREE.BufferGeometry().setFromPoints(points1);
+                const line1 = new THREE.Line(geo1, ray1Mat);
+                line1.name = 'edgeRayZ1_' + index;
+                scene.add(line1);
+                
+                // Đoạn 2
+                const ray2Mat = new THREE.LineBasicMaterial({ 
+                    color: filteredColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points2 = [
+                    new THREE.Vector3(filterX, beamY, radiusAtFilter * mult),
+                    new THREE.Vector3(targetX, beamY, radiusAtTarget * mult)
+                ];
+                const geo2 = new THREE.BufferGeometry().setFromPoints(points2);
+                const line2 = new THREE.Line(geo2, ray2Mat);
+                line2.name = 'edgeRayZ2_' + index;
+                scene.add(line2);
+            });
+        }
+
+        function createParallelRays(sourceX, filterX, targetX, beamY, radius) {
+            // Tia song song: chia thành 2 đoạn màu khác nhau
+            const sourceColor = new THREE.Color(0xffffee); // Màu nguồn đèn pin
+            const filteredColor = getFilteredColor();
+            
+            const yMultipliers = [1, -1, 0.5, -0.5];
+            yMultipliers.forEach((mult, index) => {
+                const offset = radius * mult;
+                
+                // Đoạn 1: Nguồn → Kính lọc
+                const ray1Mat = new THREE.LineBasicMaterial({ 
+                    color: sourceColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points1 = [
+                    new THREE.Vector3(sourceX, beamY + offset, 0),
+                    new THREE.Vector3(filterX, beamY + offset, 0)
+                ];
+                const geo1 = new THREE.BufferGeometry().setFromPoints(points1);
+                const line1 = new THREE.Line(geo1, ray1Mat);
+                line1.name = 'edgeRay1_' + index;
+                scene.add(line1);
+                
+                // Đoạn 2: Kính lọc → Kim loại
+                const ray2Mat = new THREE.LineBasicMaterial({ 
+                    color: filteredColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points2 = [
+                    new THREE.Vector3(filterX, beamY + offset, 0),
+                    new THREE.Vector3(targetX, beamY + offset, 0)
+                ];
+                const geo2 = new THREE.BufferGeometry().setFromPoints(points2);
+                const line2 = new THREE.Line(geo2, ray2Mat);
+                line2.name = 'edgeRay2_' + index;
+                scene.add(line2);
+            });
+            
+            // Tia theo trục Z
+            const zMultipliers = [0.7, -0.7];
+            zMultipliers.forEach((mult, index) => {
+                const offset = radius * mult;
+                
+                // Đoạn 1
+                const ray1Mat = new THREE.LineBasicMaterial({ 
+                    color: sourceColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points1 = [
+                    new THREE.Vector3(sourceX, beamY, offset),
+                    new THREE.Vector3(filterX, beamY, offset)
+                ];
+                const geo1 = new THREE.BufferGeometry().setFromPoints(points1);
+                const line1 = new THREE.Line(geo1, ray1Mat);
+                line1.name = 'edgeRayZ1_' + index;
+                scene.add(line1);
+                
+                // Đoạn 2
+                const ray2Mat = new THREE.LineBasicMaterial({ 
+                    color: filteredColor,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const points2 = [
+                    new THREE.Vector3(filterX, beamY, offset),
+                    new THREE.Vector3(targetX, beamY, offset)
+                ];
+                const geo2 = new THREE.BufferGeometry().setFromPoints(points2);
+                const line2 = new THREE.Line(geo2, ray2Mat);
+                line2.name = 'edgeRayZ2_' + index;
+                scene.add(line2);
+            });
+        }
+
+        function createWaveLine() {
+            // ===== SÓNG ÁNH SÁNG - CHIA 2 ĐOẠN MÀU KHÁC NHAU =====
+            const filterX = 1; // Vị trí kính lọc
+            const sourceX = -5.5;
+            const targetX = 5.5;
+            const segments1 = 100; // Đoạn trước kính lọc
+            const segments2 = 80;  // Đoạn sau kính lọc
+            const amplitude = 0.25;
+            
+            // Màu nguồn (trắng/xanh nhạt cho UV, trắng vàng cho visible)
+            let sourceColor = state.lightType === 'uv' ? 0xccccff : 0xffffcc;
+            const filteredColor = getFilteredColor();
+
+            // ===== ĐOẠN 1: Nguồn → Kính lọc (MÀU NGUỒN) =====
+            const points1 = [];
+            for (let i = 0; i <= segments1; i++) {
+                const t = i / segments1;
+                const x = sourceX + t * (filterX - sourceX);
+                const y = Math.sin(t * 35) * amplitude + 0.0;
+                const z = Math.cos(t * 35) * amplitude * 0.4;
+                points1.push(new THREE.Vector3(x, y, z));
+            }
+            const waveGeo1 = new THREE.BufferGeometry().setFromPoints(points1);
+            const waveMat1 = new THREE.LineBasicMaterial({ 
+                color: sourceColor,
+                linewidth: 2
+            });
+            const waveLine1 = new THREE.Line(waveGeo1, waveMat1);
+            waveLine1.name = 'waveLine1'; // Sóng trước kính lọc
+            scene.add(waveLine1);
+            
+            // ===== ĐOẠN 2: Kính lọc → Kim loại (MÀU ĐÃ LỌC) =====
+            const points2 = [];
+            for (let i = 0; i <= segments2; i++) {
+                const t = i / segments2;
+                const x = filterX + t * (targetX - filterX);
+                const y = Math.sin(t * 30 + 35) * amplitude + 0.0; // Tiếp tục phase
+                const z = Math.cos(t * 30 + 35) * amplitude * 0.4;
+                points2.push(new THREE.Vector3(x, y, z));
+            }
+            waveGeometry = new THREE.BufferGeometry().setFromPoints(points2);
+            const waveMat2 = new THREE.LineBasicMaterial({ 
+                color: filteredColor.getHex(),
+                linewidth: 2
+            });
+            const waveLine = new THREE.Line(waveGeometry, waveMat2);
+            waveLine.name = 'waveLine'; // Sóng sau kính lọc (chính)
+            scene.add(waveLine);
+
+            // ===== SÓNG PHỤ (offset) =====
+            // Đoạn 1 phụ
+            const points1b = [];
+            for (let i = 0; i <= segments1; i++) {
+                const t = i / segments1;
+                const x = sourceX + t * (filterX - sourceX);
+                const y = Math.sin(t * 35 + Math.PI) * amplitude * 0.6 + 0.0;
+                const z = Math.cos(t * 35 + Math.PI) * amplitude * 0.2;
+                points1b.push(new THREE.Vector3(x, y, z));
+            }
+            const waveGeo1b = new THREE.BufferGeometry().setFromPoints(points1b);
+            const waveMat1b = new THREE.LineBasicMaterial({ 
+                color: sourceColor,
+                linewidth: 1,
+                transparent: true,
+                opacity: 0.6
+            });
+            const waveLine1b = new THREE.Line(waveGeo1b, waveMat1b);
+            waveLine1b.name = 'waveLine1b';
+            scene.add(waveLine1b);
+            
+            // Đoạn 2 phụ
+            const points2b = [];
+            for (let i = 0; i <= segments2; i++) {
+                const t = i / segments2;
+                const x = filterX + t * (targetX - filterX);
+                const y = Math.sin(t * 30 + 35 + Math.PI) * amplitude * 0.6 + 0.0;
+                const z = Math.cos(t * 30 + 35 + Math.PI) * amplitude * 0.2;
+                points2b.push(new THREE.Vector3(x, y, z));
+            }
+            const waveGeo2b = new THREE.BufferGeometry().setFromPoints(points2b);
+            const color2b = new THREE.Color(filteredColor);
+            color2b.offsetHSL(0.05, 0, 0.1);
+            const waveMat2b = new THREE.LineBasicMaterial({ 
+                color: color2b,
+                linewidth: 1,
+                transparent: true,
+                opacity: 0.6
+            });
+            const waveLine2 = new THREE.Line(waveGeo2b, waveMat2b);
+            waveLine2.name = 'waveLine2';
+            scene.add(waveLine2);
+        }
+
+        function createLabels() {
+            // Labels will be added as HTML overlays
+        }
+
+        function setupControls() {
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+            let spherical = { theta: Math.PI / 4, phi: Math.PI / 3, radius: 15 };
+
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                // Khóa camera ở góc nhìn 3
+                if (currentView === '3') return;
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            renderer.domElement.addEventListener('mousemove', (e) => {
+                if (!isDragging || currentView === '3') return;
+
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+
+                spherical.theta -= deltaX * 0.01;
+                spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi + deltaY * 0.01));
+
+                updateCameraPosition();
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            renderer.domElement.addEventListener('mouseup', () => isDragging = false);
+            renderer.domElement.addEventListener('mouseleave', () => isDragging = false);
+
+            renderer.domElement.addEventListener('wheel', (e) => {
+                // Khóa zoom ở góc nhìn 3
+                if (currentView === '3') return;
+                spherical.radius = Math.max(5, Math.min(30, spherical.radius + e.deltaY * 0.01));
+                updateCameraPosition();
+            });
+
+            function updateCameraPosition() {
+                camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+                camera.position.y = spherical.radius * Math.cos(spherical.phi);
+                camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+                camera.lookAt(0, 0, 0);
+            }
+
+            // Store for view changes
+            window.spherical = spherical;
+            window.updateCameraPosition = updateCameraPosition;
+        }
+
+        function setupEventListeners() {
+            // Light type
+            document.getElementById('lightType').addEventListener('change', (e) => {
+                state.lightType = e.target.value;
+                
+                // Switch lamp model based on light type
+                switchLampType(state.lightType);
+                
+                // ===== GIỚI HẠN BƯỚC SÓNG THEO LOẠI ĐÈN =====
+                // Mỗi loại đèn chỉ phát ra dải bước sóng nhất định
+                const wavelengthSlider = document.getElementById('wavelength');
+                const uvLabel = document.querySelector('[style*="color: #8b5cf6"]');
+                
+                if (state.lightType === 'uv') {
+                    // Đèn hồ quang - Tia tử ngoại: 0.20 - 0.40 μm
+                    wavelengthSlider.min = 0.20;
+                    wavelengthSlider.max = 0.40;
+                    if (state.wavelength < 0.20 || state.wavelength > 0.40) {
+                        state.wavelength = 0.32;
+                        wavelengthSlider.value = 0.32;
+                    }
+                    if (uvLabel) uvLabel.innerHTML = '■ Tia tử ngoại (0.20-0.40μm)';
+                    const uvLabelEl = document.getElementById('label-uv');
+                    if (uvLabelEl) uvLabelEl.textContent = 'Tia tử ngoại';
+                } else if (state.lightType === 'visible') {
+                    // Đèn pin - Ánh sáng khả kiến: 0.40 - 0.70 μm
+                    wavelengthSlider.min = 0.40;
+                    wavelengthSlider.max = 0.70;
+                    if (state.wavelength < 0.40 || state.wavelength > 0.70) {
+                        state.wavelength = 0.55;
+                        wavelengthSlider.value = 0.55;
+                    }
+                    if (uvLabel) uvLabel.innerHTML = '■ Ánh sáng khả kiến (0.40-0.70μm)';
+                    const uvLabelEl = document.getElementById('label-uv');
+                    if (uvLabelEl) uvLabelEl.textContent = 'Ánh sáng khả kiến';
+                } else {
+                    // Đèn hồng ngoại: 0.70 - 1.00 μm
+                    wavelengthSlider.min = 0.70;
+                    wavelengthSlider.max = 1.00;
+                    if (state.wavelength < 0.70 || state.wavelength > 1.00) {
+                        state.wavelength = 0.85;
+                        wavelengthSlider.value = 0.85;
+                    }
+                    if (uvLabel) uvLabel.innerHTML = '■ Tia hồng ngoại (0.70-1.00μm)';
+                    const uvLabelEl = document.getElementById('label-uv');
+                    if (uvLabelEl) uvLabelEl.textContent = 'Tia hồng ngoại';
+                }
+                
+                document.getElementById('wavelengthValue').textContent = state.wavelength.toFixed(3) + 'μm';
+                updateWavelengthMarker();
+                updatePhysics();
+                updateLightAppearance();
+                updateFilterLabel();
+            });
+
+            // Metal type
+            document.getElementById('metalType').addEventListener('change', (e) => {
+                const option = e.target.selectedOptions[0];
+                state.metalName = option.text.split(' ')[0];
+                // Get work function from physics constants
+                state.workFunction = PHYSICS.workFunctions[state.metalName] || 4.30;
+                updateThresholdMarker();
+                updatePhysics();
+                updateMetalLabel();
+                updateMetalPlateColor(); // Cập nhật màu tấm kim loại
+            });
+
+            // View angle
+            document.getElementById('viewAngle').addEventListener('change', (e) => {
+                currentView = e.target.value;
+                const view = cameraViews[currentView];
+                animateCameraTo(view.pos, view.target);
+                updateMetalLabelForView();
+                updateViewMode();
+                
+                // Xóa tất cả particle khi chuyển view để không bị lẫn lộn
+                clearAllParticles();
+            });
+
+            // Intensity
+            document.getElementById('intensity').addEventListener('input', (e) => {
+                state.intensity = parseFloat(e.target.value);
+                document.getElementById('intensityValue').textContent = state.intensity.toFixed(1);
+                updateLightAppearance();
+                
+                // Xóa tất cả photon và electron khi cường độ = 0
+                if (state.intensity <= 0.01) {
+                    clearAllParticles();
+                }
+            });
+
+            // Wavelength
+            document.getElementById('wavelength').addEventListener('input', (e) => {
+                state.wavelength = parseFloat(e.target.value);
+                document.getElementById('wavelengthValue').textContent = state.wavelength.toFixed(3) + 'μm';
+                updateWavelengthMarker();
+                updatePhysics();
+                updateLightAppearance();
+                updateFilterLabel();
+                
+                // Update light type label for visible/IR
+                if (state.lightType === 'visible') {
+                    const uvLabelEl = document.getElementById('label-uv');
+                    if (uvLabelEl) uvLabelEl.textContent = 'Ánh sáng khả kiến (' + state.wavelength.toFixed(2) + 'μm)';
+                }
+            });
+
+            // Window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Initialize markers
+            updateWavelengthMarker();
+            updateThresholdMarker();
+        }
+
+        function updateWavelengthMarker() {
+            const marker = document.getElementById('wavelengthMarker');
+            // Map wavelength to 0-100% based on full visible spectrum (0.20 - 0.80 μm)
+            const percent = ((state.wavelength - 0.20) / (0.80 - 0.20)) * 100;
+            marker.style.left = Math.min(100, Math.max(0, percent)) + '%';
+        }
+
+        function updateThresholdMarker() {
+            const marker = document.getElementById('thresholdMarker');
+            const label = document.getElementById('thresholdLabel');
+            const display = document.getElementById('thresholdDisplay');
+            
+            // Calculate threshold wavelength from work function: λ₀ = hc/W
+            state.thresholdWavelength = PhysicsEngine.thresholdWavelength(state.workFunction);
+            
+            const percent = ((state.thresholdWavelength - 0.20) / (0.80 - 0.20)) * 100;
+            marker.style.left = Math.min(100, Math.max(0, percent)) + '%';
+            label.style.left = Math.min(100, Math.max(0, percent)) + '%';
+            label.textContent = `Giới hạn QĐ của ${state.metalName}`;
+            display.textContent = state.thresholdWavelength.toFixed(3) + 'μm';
+        }
+
+        function updatePhysics() {
+            // ========== TÍNH TOÁN VẬT LÝ CHÍNH XÁC ==========
+            
+            // 1. Năng lượng photon: E = hc/λ (eV)
+            state.photonEnergy = PhysicsEngine.photonEnergy(state.wavelength);
+            
+            // 2. Tần số ánh sáng: f = c/λ (Hz)
+            state.frequency = PhysicsEngine.frequency(state.wavelength);
+            
+            // 3. Bước sóng giới hạn: λ₀ = hc/W (μm)
+            state.thresholdWavelength = PhysicsEngine.thresholdWavelength(state.workFunction);
+            
+            // 4. Điều kiện quang điện: E ≥ W (hay λ ≤ λ₀)
+            state.isPhotoelectric = PhysicsEngine.isPhotoelectric(state.wavelength, state.workFunction);
+            
+            // 5. Động năng cực đại: K_max = hc/λ - W (eV)
+            state.kineticEnergy = PhysicsEngine.maxKineticEnergy(state.wavelength, state.workFunction);
+            
+            // 6. Vận tốc cực đại electron: v = √(2K/m) (m/s)
+            state.electronVelocity = PhysicsEngine.maxElectronVelocity(state.kineticEnergy);
+            
+            // 7. Thế hãm: V_h = K_max/e (V)
+            state.stoppingPotential = PhysicsEngine.stoppingPotential(state.kineticEnergy);
+            
+            // 8. Dòng quang điện (tỉ lệ với cường độ khi có quang điện)
+            state.photocurrent = PhysicsEngine.photocurrent(state.intensity, state.isPhotoelectric);
+
+            // ========== CẬP NHẬT GIAO DIỆN ==========
+            document.getElementById('photonEnergy').textContent = state.photonEnergy.toFixed(2) + ' eV';
+            document.getElementById('workFunction').textContent = state.workFunction.toFixed(2) + ' eV';
+            document.getElementById('kineticEnergy').textContent = state.kineticEnergy.toFixed(2) + ' eV';
+            
+            // Vận tốc electron (hiển thị dạng khoa học)
+            if (state.electronVelocity > 0) {
+                const v_exp = Math.floor(Math.log10(state.electronVelocity));
+                const v_mantissa = (state.electronVelocity / Math.pow(10, v_exp)).toFixed(2);
+                document.getElementById('electronVelocity').textContent = `${v_mantissa}×10^${v_exp} m/s`;
+            } else {
+                document.getElementById('electronVelocity').textContent = '0 m/s';
+            }
+            
+            // Thế hãm
+            document.getElementById('stoppingPotential').textContent = state.stoppingPotential.toFixed(2) + ' V';
+            
+            // Tần số (hiển thị dạng khoa học)
+            const f_exp = Math.floor(Math.log10(state.frequency));
+            const f_mantissa = (state.frequency / Math.pow(10, f_exp)).toFixed(2);
+            document.getElementById('frequencyDisplay').textContent = `${f_mantissa}×10^${f_exp} Hz`;
+
+            // Status badge
+            const badge = document.getElementById('statusBadge');
+            const statusText = document.getElementById('statusText');
+            
+            if (state.isPhotoelectric) {
+                badge.className = 'status-badge active';
+                statusText.textContent = '✓ Quang điện';
+            } else {
+                badge.className = 'status-badge inactive';
+                statusText.textContent = '✗ Không có QĐ';
+            }
+            
+            // Log physics values for debugging
+            console.log('=== Physics Update ===');
+            console.log(`λ = ${state.wavelength} μm`);
+            console.log(`E_photon = ${state.photonEnergy.toFixed(3)} eV`);
+            console.log(`f = ${(state.frequency / 1e14).toFixed(2)} × 10¹⁴ Hz`);
+            console.log(`W = ${state.workFunction} eV (${state.metalName})`);
+            console.log(`λ₀ = ${state.thresholdWavelength.toFixed(3)} μm`);
+            console.log(`Quang điện: ${state.isPhotoelectric}`);
+            console.log(`K_max = ${state.kineticEnergy.toFixed(3)} eV`);
+            console.log(`v_max = ${(state.electronVelocity / 1e6).toFixed(2)} × 10⁶ m/s`);
+            console.log(`V_h = ${state.stoppingPotential.toFixed(3)} V`);
+        }
+
+        function updateLightAppearance() {
+            // ===== MÀU NGUỒN SÁNG (trước khi qua kính lọc) =====
+            let sourceColor;
+            if (state.lightType === 'uv') {
+                sourceColor = new THREE.Color(0xccccff); // Trắng xanh
+            } else if (state.lightType === 'visible') {
+                sourceColor = new THREE.Color(0xffffee); // Trắng vàng
+            } else {
+                sourceColor = new THREE.Color(0xff4444); // Đỏ sáng (hồng ngoại gần - có thể thấy mờ)
+            }
+            
+            // ===== MÀU SAU KHI LỌC (theo bước sóng) =====
+            const filteredColor = getFilteredColor();
+
+            // ===== ĐOẠN 1: Nguồn → Kính lọc (MÀU NGUỒN) =====
+            const beam1 = scene.getObjectByName('beam1');
+            const beamOpacity = state.intensity > 0 ? 0.12 * state.intensity : 0;
+            
+            if (beam1) {
+                beam1.material.color = sourceColor;
+                beam1.material.opacity = beamOpacity;
+                beam1.visible = state.intensity > 0;
+            }
+            
+            // ===== ĐOẠN 2: Kính lọc → Kim loại (MÀU ĐÃ LỌC) =====
+            const beam2 = scene.getObjectByName('beam2');
+            if (beam2) {
+                beam2.material.color = filteredColor;
+                beam2.material.opacity = beamOpacity;
+                beam2.visible = state.intensity > 0;
+            }
+
+            // ===== TIA SÁNG BIÊN =====
+            const rayOpacity = state.intensity > 0 ? 0.25 * state.intensity : 0;
+            // Đoạn 1 (màu nguồn)
+            for (let i = 0; i < 6; i++) {
+                const ray = scene.getObjectByName('edgeRay1_' + i);
+                if (ray) {
+                    ray.material.color = sourceColor;
+                    ray.material.opacity = rayOpacity;
+                    ray.visible = state.intensity > 0;
+                }
+            }
+            for (let i = 0; i < 4; i++) {
+                const ray = scene.getObjectByName('edgeRayZ1_' + i);
+                if (ray) {
+                    ray.material.color = sourceColor;
+                    ray.material.opacity = rayOpacity;
+                    ray.visible = state.intensity > 0;
+                }
+            }
+            // Đoạn 2 (màu đã lọc)
+            for (let i = 0; i < 6; i++) {
+                const ray = scene.getObjectByName('edgeRay2_' + i);
+                if (ray) {
+                    ray.material.color = filteredColor;
+                    ray.material.opacity = rayOpacity;
+                    ray.visible = state.intensity > 0;
+                }
+            }
+            for (let i = 0; i < 4; i++) {
+                const ray = scene.getObjectByName('edgeRayZ2_' + i);
+                if (ray) {
+                    ray.material.color = filteredColor;
+                    ray.material.opacity = rayOpacity;
+                    ray.visible = state.intensity > 0;
+                }
+            }
+
+            // ===== KÍNH LỌC MÀU =====
+            if (colorFilter) {
+                const filterGlass = colorFilter.getObjectByName('filterGlass');
+                if (filterGlass) {
+                    filterGlass.material.color.copy(filteredColor);
+                    filterGlass.material.opacity = 0.4;
+                    filterGlass.material.needsUpdate = true;
+                }
+            }
+
+            // ===== SÓNG ÁNH SÁNG =====
+            // Đoạn 1: trước kính lọc (màu nguồn)
+            const waveLine1 = scene.getObjectByName('waveLine1');
+            const waveLine1b = scene.getObjectByName('waveLine1b');
+            if (waveLine1) {
+                waveLine1.material.color = sourceColor;
+                waveLine1.visible = state.intensity > 0 && window.showWaveEffect;
+            }
+            if (waveLine1b) {
+                waveLine1b.material.color = sourceColor;
+                waveLine1b.visible = state.intensity > 0 && window.showWaveEffect;
+            }
+            
+            // Đoạn 2: sau kính lọc (màu đã lọc)
+            const waveLine = scene.getObjectByName('waveLine');
+            const waveLine2 = scene.getObjectByName('waveLine2');
+            if (waveLine) {
+                waveLine.material.color = filteredColor;
+                waveLine.visible = state.intensity > 0 && window.showWaveEffect;
+            }
+            if (waveLine2) {
+                const color2 = new THREE.Color(filteredColor);
+                color2.offsetHSL(0.05, 0, 0.1);
+                waveLine2.material.color = color2;
+                waveLine2.visible = state.intensity > 0 && window.showWaveEffect;
+            }
+
+            // ===== GLOW NGUỒN SÁNG =====
+            if (lightSource) {
+                const glow = lightSource.getObjectByName('glow');
+                const bulb = lightSource.getObjectByName('bulb');
+                if (glow) {
+                    glow.material.color = sourceColor;
+                    glow.material.opacity = 0.3 * state.intensity;
+                }
+                if (bulb) {
+                    bulb.material.color = sourceColor;
+                }
+            }
+        }
+
+        function animateCameraTo(targetPos, lookAt) {
+            const startPos = camera.position.clone();
+            const endPos = new THREE.Vector3(...targetPos);
+            const duration = 1000;
+            const startTime = Date.now();
+
+            function update() {
+                const elapsed = Date.now() - startTime;
+                const t = Math.min(elapsed / duration, 1);
+                const easeT = 1 - Math.pow(1 - t, 3); // Ease out cubic
+
+                camera.position.lerpVectors(startPos, endPos, easeT);
+                camera.lookAt(...lookAt);
+
+                if (t < 1) {
+                    requestAnimationFrame(update);
+                }
+            }
+            update();
+        }
+
+        function createPhoton() {
+            // Không tạo photon nếu cường độ = 0
+            if (state.intensity <= 0) return;
+            
+            // Góc nhìn 1: Không hiển thị hạt photon (chỉ sóng)
+            if (!window.showPhotonParticles) return;
+            
+            // ===== MÀU PHOTON: BẮT ĐẦU TỪ MÀU NGUỒN =====
+            let sourceColor;
+            if (state.lightType === 'uv') {
+                sourceColor = new THREE.Color(0xccccff); // Trắng xanh
+            } else if (state.lightType === 'visible') {
+                sourceColor = new THREE.Color(0xffffee); // Trắng vàng
+            } else {
+                sourceColor = new THREE.Color(0xff4444); // Đỏ sáng (hồng ngoại)
+            }
+            
+            // View 3: Photon to hơn để dễ quan sát
+            const photonSize = window.showCollisionView ? 0.12 : 0.06;
+            const photonGeo = new THREE.SphereGeometry(photonSize, 12, 12);
+            const photonMat = new THREE.MeshBasicMaterial({ 
+                color: sourceColor, // Bắt đầu với màu nguồn
+                transparent: true,
+                opacity: 0.95
+            });
+            const photon = new THREE.Mesh(photonGeo, photonMat);
+            
+            // View 3: Thêm hào quang cho photon
+            if (window.showCollisionView) {
+                const glowGeo = new THREE.SphereGeometry(photonSize * 1.8, 12, 12);
+                const glowMat = new THREE.MeshBasicMaterial({
+                    color: sourceColor,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                const glow = new THREE.Mesh(glowGeo, glowMat);
+                photon.add(glow);
+            }
+            
+            const sourceX = -5.7;
+            const filterX = 1;     // Vị trí kính lọc
+            const targetX = 6;
+            const beamY = 0.0;
+            
+            // View 3: Photon bay chậm hơn, tập trung vào vùng nhìn thấy
+            const speedMultiplier = window.showCollisionView ? 0.4 : 1.0;
+            
+            if (state.lightType === 'uv') {
+                // ===== ĐÈN HỒ QUANG - CHÙM PHÂN KỲ =====
+                // View 3: Spawn gần tấm kim loại hơn
+                const startX = window.showCollisionView ? 4.0 : sourceX + 0.3;
+                photon.position.set(startX, beamY, 0);
+                
+                const maxRadius = window.showCollisionView ? 0.8 : 1.8;
+                const targetY = beamY + (Math.random() - 0.5) * maxRadius * 2;
+                const targetZ = (Math.random() - 0.5) * maxRadius * 2;
+                
+                const direction = new THREE.Vector3(
+                    targetX - startX,
+                    targetY - beamY,
+                    targetZ
+                ).normalize();
+                
+                const speed = (0.18 + Math.random() * 0.04) * speedMultiplier;
+                photon.userData = {
+                    velocity: direction.multiplyScalar(speed),
+                    life: window.showCollisionView ? 80 : 150,
+                    targetY: targetY,
+                    targetZ: targetZ,
+                    passedFilter: window.showCollisionView, // Đã qua filter nếu ở view 3
+                    sourceColor: sourceColor
+                };
+            } else {
+                // ===== ĐÈN PIN - CHÙM SONG SONG =====
+                const beamRadius = window.showCollisionView ? 0.3 : 0.4;
+                const startY = beamY + (Math.random() - 0.5) * beamRadius * 2;
+                const startZ = (Math.random() - 0.5) * beamRadius * 2;
+                
+                // View 3: Spawn gần tấm kim loại hơn
+                const startX = window.showCollisionView ? 4.0 : sourceX + 0.5;
+                photon.position.set(startX, startY, startZ);
+                
+                const speed = (0.18 + Math.random() * 0.04) * speedMultiplier;
+                photon.userData = {
+                    velocity: new THREE.Vector3(speed, 0, 0),
+                    life: window.showCollisionView ? 80 : 150,
+                    targetY: startY,
+                    targetZ: startZ,
+                    passedFilter: window.showCollisionView,
+                    sourceColor: sourceColor
+                };
+            }
+            
+            // View 3: Đổi sang màu đã lọc ngay
+            if (window.showCollisionView) {
+                photon.material.color = getFilteredColor();
+            }
+            
+            scene.add(photon);
+            photons.push(photon);
+        }
+        
+        // Xóa tất cả photon và electron
+        function clearAllParticles() {
+            // Xóa tất cả photon
+            for (let i = photons.length - 1; i >= 0; i--) {
+                scene.remove(photons[i]);
+            }
+            photons.length = 0;
+            
+            // Xóa tất cả electron
+            for (let i = electrons.length - 1; i >= 0; i--) {
+                scene.remove(electrons[i]);
+            }
+            electrons.length = 0;
+            
+            // Xóa hiệu ứng va chạm
+            clearCollisionEffects();
+        }
+        
+        // ===== GÓC NHÌN 3: PHOTON VA CHẠM VỚI NGUYÊN TỬ =====
+        let lastCollisionPhotonTime = 0;
+        let collisionPhotonIndex = 0;
+        
+        function createCollisionPhoton() {
+            // Spawn 1-3 photon mỗi đợt, đợi giữa các đợt
+            const now = Date.now();
+            if (now - lastCollisionPhotonTime < 400) return; // Đợi 400ms giữa các đợt
+            
+            // Kiểm tra số photon đang bay
+            const existingCollisionPhotons = photons.filter(p => p.userData && p.userData.isCollisionPhoton);
+            if (existingCollisionPhotons.length >= 3) return; // Tối đa 3 photon cùng lúc
+            
+            lastCollisionPhotonTime = now;
+            
+            // Spawn 1-3 photon ngẫu nhiên
+            const numPhotons = Math.floor(Math.random() * 3) + 1; // 1, 2, hoặc 3
+            
+            for (let p = 0; p < numPhotons; p++) {
+                // Kiểm tra lại giới hạn
+                const currentCount = photons.filter(ph => ph.userData && ph.userData.isCollisionPhoton).length;
+                if (currentCount >= 3) break;
+                
+                createSingleCollisionPhoton();
+            }
+        }
+        
+        function createSingleCollisionPhoton() {
+            const photonGroup = new THREE.Group();
+            
+            // Lõi photon (sáng)
+            const coreGeo = new THREE.SphereGeometry(0.06, 16, 16);
+            const filteredColor = getFilteredColor();
+            const coreMat = new THREE.MeshBasicMaterial({ 
+                color: filteredColor,
+                transparent: true,
+                opacity: 1.0
+            });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            photonGroup.add(core);
+            
+            // Glow bên ngoài
+            const glowGeo = new THREE.SphereGeometry(0.12, 16, 16);
+            const glowMat = new THREE.MeshBasicMaterial({ 
+                color: filteredColor,
+                transparent: true,
+                opacity: 0.5
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            photonGroup.add(glow);
+            
+            // Chọn nguyên tử ngẫu nhiên trong vùng nhìn thấy
+            // Mở rộng vùng chọn để photon bắn vào nhiều nguyên tử khác nhau
+            const visibleAtoms = window.atomPositions.filter(a => 
+                Math.abs(a.y) < 1.0 && Math.abs(a.z) < 1.0
+            );
+            const targetAtom = visibleAtoms.length > 0 
+                ? visibleAtoms[Math.floor(Math.random() * visibleAtoms.length)]
+                : window.atomPositions[Math.floor(Math.random() * window.atomPositions.length)];
+            
+            collisionPhotonIndex++;
+            
+            // Bắt đầu từ các vị trí khác nhau (tạo hiệu ứng chùm tia)
+            const startX = 4.8 + Math.random() * 0.4; // 4.8 - 5.2
+            const offsetY = (Math.random() - 0.5) * 0.1; // Offset nhỏ
+            const offsetZ = (Math.random() - 0.5) * 0.1;
+            
+            photonGroup.position.set(startX, targetAtom.y + offsetY, targetAtom.z + offsetZ);
+            
+            // Tốc độ hơi khác nhau để không bay cùng nhau
+            const speed = 0.02 + Math.random() * 0.015; // 0.02 - 0.035
+            
+            photonGroup.userData = {
+                velocity: new THREE.Vector3(speed, 0, 0),
+                life: 200,
+                targetAtom: targetAtom,
+                isCollisionPhoton: true,
+                energy: state.photonEnergy,
+                core: core,
+                glow: glow
+            };
+            
+            scene.add(photonGroup);
+            photons.push(photonGroup);
+        }
+        
+        function createEnergyTransferEffect(position, willEmitElectron) {
+            // Tạo hiệu ứng truyền năng lượng khi photon va chạm
+            const effectGroup = new THREE.Group();
+            effectGroup.position.copy(position);
+            
+            // Vòng năng lượng lan tỏa
+            const ringCount = 3;
+            const rings = [];
+            
+            for (let i = 0; i < ringCount; i++) {
+                const ringGeo = new THREE.RingGeometry(0.05, 0.08, 32);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: willEmitElectron ? 0x00ffff : 0xff6600,
+                    transparent: true,
+                    opacity: 0.8,
+                    side: THREE.DoubleSide
+                });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.y = Math.PI / 2; // Hướng về camera
+                effectGroup.add(ring);
+                rings.push({
+                    mesh: ring,
+                    delay: i * 5, // Delay giữa các vòng
+                    scale: 0.1
+                });
+            }
+            
+            // Flash sáng tại điểm va chạm
+            const flashGeo = new THREE.SphereGeometry(0.15, 16, 16);
+            const flashMat = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 1.0
+            });
+            const flash = new THREE.Mesh(flashGeo, flashMat);
+            effectGroup.add(flash);
+            
+            effectGroup.userData = {
+                life: 40,
+                rings: rings,
+                flash: flash,
+                willEmitElectron: willEmitElectron,
+                position: position.clone()
+            };
+            
+            scene.add(effectGroup);
+            collisionEffects.push(effectGroup);
+            
+            return effectGroup;
+        }
+        
+        function createCollisionElectron(position, atomPosition) {
+            // ========== ELECTRON VỚI ĐỘNG NĂNG PHÂN BỐ ==========
+            // Động năng từ 0 → K_max tùy vào độ sâu electron
+            const depthFactor = Math.random();
+            const actualKineticEnergy = state.kineticEnergy * depthFactor;
+            
+            const electronGroup = new THREE.Group();
+            
+            // Màu thể hiện động năng
+            const energyRatio = depthFactor;
+            const colorIntensity = 0.4 + energyRatio * 0.6;
+            const electronColor = new THREE.Color(0, colorIntensity, colorIntensity);
+            
+            // Lõi electron
+            const coreGeo = new THREE.SphereGeometry(0.08, 16, 16);
+            const coreMat = new THREE.MeshBasicMaterial({ 
+                color: electronColor,
+                transparent: true,
+                opacity: 1.0
+            });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            electronGroup.add(core);
+            
+            // Trail effect - độ dài tỉ lệ với năng lượng
+            const trailLength = 0.15 + energyRatio * 0.25;
+            const trailGeo = new THREE.ConeGeometry(0.04, trailLength, 8);
+            const trailMat = new THREE.MeshBasicMaterial({
+                color: electronColor,
+                transparent: true,
+                opacity: 0.5
+            });
+            const trail = new THREE.Mesh(trailGeo, trailMat);
+            trail.rotation.z = -Math.PI / 2;
+            trail.position.x = trailLength / 2 + 0.05;
+            electronGroup.add(trail);
+            
+            electronGroup.position.copy(position);
+            
+            // Vận tốc dựa trên động năng thực tế
+            let actualVelocity = 0;
+            if (actualKineticEnergy > 0) {
+                const K_joules = actualKineticEnergy * PHYSICS.e;
+                actualVelocity = Math.sqrt(2 * K_joules / PHYSICS.m_e);
+            }
+            
+            const velocityScale = 1e-7;
+            const baseSpeed = actualVelocity * velocityScale;
+            const speed = Math.max(0.03, Math.min(0.15, baseSpeed));
+            
+            const theta = Math.random() * 0.3;
+            const phi = Math.random() * 2 * Math.PI;
+            
+            electronGroup.userData = {
+                velocity: new THREE.Vector3(
+                    -speed * Math.cos(theta),
+                    speed * Math.sin(theta) * Math.sin(phi) * 0.2,
+                    speed * Math.sin(theta) * Math.cos(phi) * 0.2
+                ),
+                life: 120,
+                core: core,
+                trail: trail,
+                kineticEnergy_eV: actualKineticEnergy,
+                maxKineticEnergy_eV: state.kineticEnergy,
+                depthRatio: depthFactor
+            };
+            
+            scene.add(electronGroup);
+            electrons.push(electronGroup);
+            
+            totalElectronsEmitted++;
+            updateSimulationInfo('electron_varied', position, actualKineticEnergy);
+        }
+        
+        function updateCollisionEffects() {
+            // Cập nhật hiệu ứng va chạm
+            for (let i = collisionEffects.length - 1; i >= 0; i--) {
+                const effect = collisionEffects[i];
+                effect.userData.life--;
+                
+                // Animate rings (lan tỏa ra ngoài)
+                effect.userData.rings.forEach(ringData => {
+                    if (ringData.delay > 0) {
+                        ringData.delay--;
+                    } else {
+                        ringData.scale += 0.08;
+                        ringData.mesh.scale.set(ringData.scale, ringData.scale, 1);
+                        ringData.mesh.material.opacity = Math.max(0, 0.8 - ringData.scale * 0.2);
+                    }
+                });
+                
+                // Fade flash
+                const flashOpacity = effect.userData.life / 40;
+                effect.userData.flash.material.opacity = flashOpacity;
+                effect.userData.flash.scale.setScalar(1 + (1 - flashOpacity) * 0.5);
+                
+                // Tạo electron khi hiệu ứng gần kết thúc
+                if (effect.userData.life === 20 && effect.userData.willEmitElectron) {
+                    createCollisionElectron(effect.userData.position, null);
+                }
+                
+                // Xóa khi hết life
+                if (effect.userData.life <= 0) {
+                    scene.remove(effect);
+                    collisionEffects.splice(i, 1);
+                }
+            }
+        }
+        
+        function clearCollisionEffects() {
+            for (let i = collisionEffects.length - 1; i >= 0; i--) {
+                scene.remove(collisionEffects[i]);
+            }
+            collisionEffects.length = 0;
+        }
+        
+        // Lấy màu đã lọc theo bước sóng
+        function getFilteredColor() {
+            if (state.wavelength < 0.38) {
+                return new THREE.Color(0xaa55ff); // UV - tím
+            } else if (state.wavelength < 0.45) {
+                return new THREE.Color(0x4444ff); // Tím-xanh
+            } else if (state.wavelength < 0.50) {
+                return new THREE.Color(0x00aaff); // Xanh dương
+            } else if (state.wavelength < 0.52) {
+                return new THREE.Color(0x00dddd); // Cyan
+            } else if (state.wavelength < 0.57) {
+                return new THREE.Color(0x44dd44); // Xanh lá
+            } else if (state.wavelength < 0.59) {
+                return new THREE.Color(0xdddd00); // Vàng
+            } else if (state.wavelength < 0.62) {
+                return new THREE.Color(0xff8800); // Cam
+            } else if (state.wavelength < 0.70) {
+                return new THREE.Color(0xff4444); // Đỏ
+            } else {
+                return new THREE.Color(0xcc2222); // Hồng ngoại - đỏ sẫm nhưng vẫn thấy được
+            }
+        }
+        
+        function createElectron(position) {
+            // Wrapper cho createElectronWithEnergy với K_max
+            createElectronWithEnergy(position, state.kineticEnergy);
+        }
+        
+        function createElectronWithEnergy(position, kineticEnergy_eV) {
+            // ========== ELECTRON VỚI ĐỘNG NĂNG THỰC TẾ ==========
+            // Động năng phân bố từ 0 → K_max tùy vào độ sâu electron trong kim loại
+            
+            const electronGeo = new THREE.SphereGeometry(0.08, 12, 12);
+            
+            // Màu sắc thể hiện động năng: xanh sáng (cao) → xanh tối (thấp)
+            const energyRatio = state.kineticEnergy > 0 ? kineticEnergy_eV / state.kineticEnergy : 0;
+            const colorIntensity = 0.4 + energyRatio * 0.6; // 0.4 → 1.0
+            const electronColor = new THREE.Color(
+                0,
+                colorIntensity,
+                colorIntensity
+            );
+            
+            const electronMat = new THREE.MeshBasicMaterial({ 
+                color: electronColor,
+                transparent: true,
+                opacity: 0.95
+            });
+            const electron = new THREE.Mesh(electronGeo, electronMat);
+            
+            electron.position.copy(position);
+            
+            // ========== VẬN TỐC TÍNH TỪ ĐỘNG NĂNG THỰC TẾ ==========
+            // v = √(2K/m)
+            let actualVelocity = 0;
+            if (kineticEnergy_eV > 0) {
+                const K_joules = kineticEnergy_eV * PHYSICS.e;
+                actualVelocity = Math.sqrt(2 * K_joules / PHYSICS.m_e);
+            }
+            
+            // Scale cho visualization
+            const velocityScale = 1e-7;
+            const baseSpeed = actualVelocity * velocityScale;
+            
+            // Tốc độ tối thiểu để nhìn thấy (electron năng lượng thấp vẫn bay, chỉ chậm)
+            const speed = Math.max(0.03, Math.min(0.2, baseSpeed));
+            
+            // ========== ELECTRON BẮN NGƯỢC VỀ PHÍA NGUỒN SÁNG ==========
+            const theta = Math.acos(Math.sqrt(Math.random())) * 0.6;
+            const phi = Math.random() * 2 * Math.PI;
+            
+            electron.userData = {
+                velocity: new THREE.Vector3(
+                    -speed * Math.cos(theta),
+                    speed * Math.sin(theta) * Math.sin(phi) * 0.3,
+                    speed * Math.sin(theta) * Math.cos(phi) * 0.3
+                ),
+                life: 150,
+                
+                // Lưu thông tin vật lý thực tế
+                kineticEnergy_eV: kineticEnergy_eV,
+                maxKineticEnergy_eV: state.kineticEnergy,
+                velocity_ms: actualVelocity,
+                depthRatio: energyRatio // 1 = bề mặt, 0 = sâu
+            };
+            
+            scene.add(electron);
+            electrons.push(electron);
+            
+            // Cập nhật UI
+            totalElectronsEmitted++;
+            updateSimulationInfo('electron_varied', position, kineticEnergy_eV);
+        }
+
+        function updateParticles() {
+            // Không có gì xảy ra nếu cường độ = 0
+            if (state.intensity <= 0) return;
+            
+            // ===== GÓC NHÌN 3: VA CHẠM PHOTON-ELECTRON =====
+            if (window.showCollisionView) {
+                // Spawn collision photon (từng cái một, chậm)
+                createCollisionPhoton();
+            }
+            // ===== SPAWN PHOTON HOẶC TẠO ELECTRON (tùy góc nhìn) =====
+            else if (window.showPhotonParticles) {
+                // Góc nhìn 2, 2.1: Spawn photon particles
+                if (Math.random() < state.intensity * 0.25) {
+                    createPhoton();
+                }
+            } else {
+                // Góc nhìn 1: Chỉ sóng, nhưng vẫn tạo electron nếu có quang điện
+                if (state.isPhotoelectric && Math.random() < state.intensity * 0.08) {
+                    // Tạo electron ngẫu nhiên từ bề mặt tấm kim loại
+                    const electronPos = new THREE.Vector3(
+                        5.85,
+                        (Math.random() - 0.5) * 2,
+                        (Math.random() - 0.5) * 1.5
+                    );
+                    createElectron(electronPos);
+                }
+            }
+
+            // Update photons
+            for (let i = photons.length - 1; i >= 0; i--) {
+                const photon = photons[i];
+                photon.position.add(photon.userData.velocity);
+                photon.userData.life--;
+                
+                // ===== XỬ LÝ COLLISION PHOTON (Góc nhìn 3) =====
+                if (photon.userData.isCollisionPhoton) {
+                    // Pulsate glow effect
+                    const pulse = 1 + Math.sin(Date.now() * 0.02) * 0.2;
+                    if (photon.userData.glow) {
+                        photon.userData.glow.scale.setScalar(pulse);
+                    }
+                    
+                    // Va chạm với nguyên tử (x >= 5.85)
+                    if (photon.position.x >= 5.85) {
+                        // Tạo hiệu ứng truyền năng lượng
+                        const willEmit = state.isPhotoelectric && Math.random() < 0.6;
+                        createEnergyTransferEffect(photon.position.clone(), willEmit);
+                        
+                        scene.remove(photon);
+                        photons.splice(i, 1);
+                        continue;
+                    }
+                } else {
+                    // ===== PHOTON THƯỜNG (Góc nhìn 2, 2.1) =====
+                    // Đổi màu khi qua kính lọc (x = 1)
+                    const filterX = 1;
+                    if (!photon.userData.passedFilter && photon.position.x >= filterX) {
+                        photon.userData.passedFilter = true;
+                        photon.material.color = getFilteredColor();
+                    }
+
+                    // Va chạm với tấm kim loại (x >= 5.9)
+                    if (photon.position.x >= 5.9) {
+                        let electronCreated = false;
+                        
+                        if (state.isPhotoelectric) {
+                            // ========== VẬT LÝ ĐÚNG ==========
+                            // Khi ε ≥ A: Electron LUÔN có khả năng thoát
+                            // Hiệu suất lượng tử phụ thuộc vật liệu (~10-30% cho kim loại)
+                            // Không phụ thuộc năng lượng dư
+                            const materialQE = 0.25; // 25% - hiệu suất điển hình
+                            
+                            if (Math.random() < materialQE) {
+                                const electronPos = photon.position.clone();
+                                electronPos.x = 5.85;
+                                
+                                // Động năng phân bố từ 0 → K_max
+                                // Electron ở bề mặt: K = K_max
+                                // Electron ở sâu: K < K_max (mất năng lượng khi đi qua các lớp)
+                                const depthFactor = Math.random(); // 0 = sâu, 1 = bề mặt
+                                const actualKineticEnergy = state.kineticEnergy * depthFactor;
+                                
+                                createElectronWithEnergy(electronPos, actualKineticEnergy);
+                                electronCreated = true;
+                            }
+                        }
+                        
+                        if (!electronCreated && state.isPhotoelectric && Math.random() < 0.05) {
+                            // Photon bị hấp thụ nhưng electron không thoát được (hấp thụ sâu)
+                            updateSimulationInfo('absorbed_deep', null);
+                        } else if (!state.isPhotoelectric && Math.random() < 0.1) {
+                            updateSimulationInfo('no_effect', null);
+                        }
+                        
+                        scene.remove(photon);
+                        photons.splice(i, 1);
+                        continue;
+                    }
+                }
+                
+                // Xóa photon hết life
+                if (photon.userData.life <= 0) {
+                    scene.remove(photon);
+                    photons.splice(i, 1);
+                }
+            }
+            
+            // Cập nhật hiệu ứng va chạm (View 3)
+            updateCollisionEffects();
+
+            // Update electrons - bay thẳng ngược về phía nguồn sáng (không có trọng lực)
+            for (let i = electrons.length - 1; i >= 0; i--) {
+                const electron = electrons[i];
+                
+                // Update position (bay thẳng, không gravity)
+                electron.position.add(electron.userData.velocity);
+                electron.userData.life--;
+                
+                // Xử lý opacity fade out
+                if (electron.userData.life < 30) {
+                    const opacity = electron.userData.life / 30 * 0.95;
+                    // Collision electron (có core và trail)
+                    if (electron.userData.core) {
+                        electron.userData.core.material.opacity = opacity;
+                        if (electron.userData.trail) {
+                            electron.userData.trail.material.opacity = opacity * 0.5;
+                        }
+                    } else {
+                        // Electron thường
+                        electron.material.opacity = opacity;
+                    }
+                }
+
+                // Remove if off screen or life ended
+                if (electron.userData.life <= 0 || 
+                    electron.position.x < -2 ||  // Bay đến gần kính lọc thì biến mất
+                    electron.position.x > 10 ||
+                    Math.abs(electron.position.y) > 5 ||
+                    Math.abs(electron.position.z) > 5) {
+                    scene.remove(electron);
+                    electrons.splice(i, 1);
+                }
+            }
+
+            // Animate electroscope leaves
+            animateElectroscopeLeaves();
+            
+            // Animate atomic electrons (only in view 2.1)
+            animateAtomicElectrons();
+        }
+
+        function animateElectroscopeLeaves() {
+            const leaf1 = electroscope.getObjectByName('leaf1');
+            const leaf2 = electroscope.getObjectByName('leaf2');
+            
+            if (leaf1 && leaf2) {
+                // Góc mở của lá điện nghiệm tỉ lệ với điện tích
+                // Điện tích tích lũy ~ số electron bật ra ~ dòng quang điện × thời gian
+                // Đơn giản hóa: góc ∝ √(photocurrent) (vì lực tĩnh điện ∝ q², nên góc ∝ q ∝ √I)
+                
+                let targetAngle = 0;
+                if (state.isPhotoelectric && state.intensity > 0) {
+                    // Góc mở tối đa ~30° (0.52 rad) khi cường độ max
+                    // Góc cũng phụ thuộc vào động năng (electron năng lượng cao → điện tích nhiều hơn)
+                    const chargeEffect = Math.sqrt(state.photocurrent);
+                    const energyEffect = Math.min(1, state.kineticEnergy / 2); // Normalize với 2eV
+                    targetAngle = 0.5 * chargeEffect * (0.5 + 0.5 * energyEffect);
+                }
+                
+                const currentAngle1 = leaf1.rotation.z;
+                const currentAngle2 = leaf2.rotation.z;
+                
+                // Smooth transition
+                leaf1.rotation.z += (targetAngle - currentAngle1) * 0.03;
+                leaf2.rotation.z += (-targetAngle - currentAngle2) * 0.03;
+            }
+        }
+
+        function animateWaves(time) {
+            // ========== SÓNG ÁNH SÁNG VỚI BƯỚC SÓNG CHÍNH XÁC ==========
+            const filterX = 1;
+            const sourceX = -5.5;
+            const targetX = 5.5;
+            
+            const scaleWavelength = 0.8;
+            const visualWavelength = state.wavelength * scaleWavelength;
+            const k_visual = (2 * Math.PI) / visualWavelength;
+            
+            const baseFreq = PHYSICS.c / (0.5e-6);
+            const currentFreq = state.frequency;
+            const freqRatio = currentFreq / baseFreq;
+            const omega_visual = 3 * freqRatio;
+            
+            const amplitude = 0.25 * state.intensity;
+            const amplitude2 = 0.18 * state.intensity;
+
+            // ===== ĐOẠN 1: Nguồn → Kính lọc =====
+            const waveLine1 = scene.getObjectByName('waveLine1');
+            if (waveLine1 && waveLine1.geometry) {
+                const positions = waveLine1.geometry.attributes.position.array;
+                const segments = positions.length / 3;
+                
+                for (let i = 0; i < segments; i++) {
+                    const t = i / (segments - 1);
+                    const x = sourceX + t * (filterX - sourceX);
+                    positions[i * 3] = x;
+                    positions[i * 3 + 1] = Math.sin(k_visual * x - omega_visual * time) * amplitude + 0.0;
+                    positions[i * 3 + 2] = Math.cos(k_visual * x - omega_visual * time) * amplitude * 0.4;
+                }
+                waveLine1.geometry.attributes.position.needsUpdate = true;
+            }
+            
+            const waveLine1b = scene.getObjectByName('waveLine1b');
+            if (waveLine1b && waveLine1b.geometry) {
+                const positions = waveLine1b.geometry.attributes.position.array;
+                const segments = positions.length / 3;
+                
+                for (let i = 0; i < segments; i++) {
+                    const t = i / (segments - 1);
+                    const x = sourceX + t * (filterX - sourceX);
+                    positions[i * 3] = x;
+                    positions[i * 3 + 1] = Math.sin(k_visual * x - omega_visual * time + Math.PI) * amplitude2 + 0.0;
+                    positions[i * 3 + 2] = Math.cos(k_visual * x - omega_visual * time + Math.PI) * amplitude2 * 0.25;
+                }
+                waveLine1b.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // ===== ĐOẠN 2: Kính lọc → Kim loại =====
+            const waveLine = scene.getObjectByName('waveLine');
+            if (waveLine && waveLine.geometry) {
+                const positions = waveLine.geometry.attributes.position.array;
+                const segments = positions.length / 3;
+                
+                for (let i = 0; i < segments; i++) {
+                    const t = i / (segments - 1);
+                    const x = filterX + t * (targetX - filterX);
+                    positions[i * 3] = x;
+                    positions[i * 3 + 1] = Math.sin(k_visual * x - omega_visual * time) * amplitude + 0.0;
+                    positions[i * 3 + 2] = Math.cos(k_visual * x - omega_visual * time) * amplitude * 0.4;
+                }
+                waveLine.geometry.attributes.position.needsUpdate = true;
+            }
+
+            const waveLine2 = scene.getObjectByName('waveLine2');
+            if (waveLine2 && waveLine2.geometry) {
+                const positions = waveLine2.geometry.attributes.position.array;
+                const segments = positions.length / 3;
+                
+                for (let i = 0; i < segments; i++) {
+                    const t = i / (segments - 1);
+                    const x = filterX + t * (targetX - filterX);
+                    positions[i * 3] = x;
+                    positions[i * 3 + 1] = Math.sin(k_visual * x - omega_visual * time + Math.PI) * amplitude2 + 0.0;
+                    positions[i * 3 + 2] = Math.cos(k_visual * x - omega_visual * time + Math.PI) * amplitude2 * 0.25;
+                }
+                waveLine2.geometry.attributes.position.needsUpdate = true;
+            }
+        }
+
+        function createLabels() {
+            // Create HTML labels that will be positioned in 3D space
+            const labelsContainer = document.createElement('div');
+            labelsContainer.id = 'labels-container';
+            labelsContainer.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:50;';
+            document.body.appendChild(labelsContainer);
+
+            // Label data
+            const labels = [
+                { id: 'label-uv', text: 'Tia tử ngoại', position: new THREE.Vector3(-5.5, 2.5, 0) },
+                { id: 'label-lamp', text: 'Đèn hồ quang', position: new THREE.Vector3(-5.5, -1.8, 0) },
+                { id: 'label-filter', text: 'Kính lọc màu (0.32μm)', position: new THREE.Vector3(1, 2.5, 0) },
+                { id: 'label-metal', text: 'Tấm Kẽm (Zn)', position: new THREE.Vector3(6, 2.5, 0) }
+            ];
+
+            labels.forEach(labelData => {
+                const label = document.createElement('div');
+                label.id = labelData.id;
+                label.className = 'scene-label';
+                label.textContent = labelData.text;
+                label.style.cssText = 'position:absolute;color:rgba(255,255,255,0.85);font-size:13px;text-shadow:0 1px 4px rgba(0,0,0,0.9);white-space:nowrap;';
+                labelsContainer.appendChild(label);
+            });
+
+            // Store label data for updating
+            window.labelData = labels;
+        }
+
+        function updateLabels() {
+            if (!window.labelData) return;
+            
+            window.labelData.forEach(labelData => {
+                const label = document.getElementById(labelData.id);
+                if (label) {
+                    // Project 3D position to 2D screen
+                    const vector = labelData.position.clone();
+                    vector.project(camera);
+                    
+                    const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (-vector.y * 0.5 + 0.5) * window.innerHeight;
+                    
+                    // Check if in front of camera
+                    if (vector.z < 1) {
+                        label.style.left = x + 'px';
+                        label.style.top = y + 'px';
+                        label.style.display = 'block';
+                    } else {
+                        label.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        // Update metal label when metal type changes
+        function updateMetalLabel() {
+            const metalLabel = document.getElementById('label-metal');
+            if (metalLabel) {
+                metalLabel.textContent = `Tấm ${state.metalName}`;
+            }
+        }
+
+        // Update metal label based on current view
+        function updateMetalLabelForView() {
+            const metalLabel = document.getElementById('label-metal');
+            if (metalLabel) {
+                if (currentView === '2.1') {
+                    metalLabel.textContent = `Tấm ${state.metalName} (Góc nhìn 2.1)`;
+                } else {
+                    metalLabel.textContent = `Tấm ${state.metalName}`;
+                }
+            }
+        }
+
+        // Update simulation info panel
+        function updateSimulationInfo(event, data, kineticEnergy) {
+            const electronCountEl = document.getElementById('electronCount');
+            const statusMessageEl = document.getElementById('statusMessage');
+            
+            if (electronCountEl) {
+                electronCountEl.textContent = totalElectronsEmitted;
+            }
+            
+            if (statusMessageEl) {
+                if (event === 'electron') {
+                    statusMessageEl.className = 'status-message active';
+                    statusMessageEl.textContent = `Electron quang điện thoát ra với K = ${state.kineticEnergy.toFixed(3)} eV (K_max)`;
+                } else if (event === 'electron_varied') {
+                    statusMessageEl.className = 'status-message active';
+                    const percentage = state.kineticEnergy > 0 ? ((kineticEnergy / state.kineticEnergy) * 100).toFixed(0) : 0;
+                    if (kineticEnergy > state.kineticEnergy * 0.8) {
+                        statusMessageEl.textContent = `Electron bề mặt thoát ra: K = ${kineticEnergy.toFixed(3)} eV (${percentage}% K_max)`;
+                    } else if (kineticEnergy > state.kineticEnergy * 0.3) {
+                        statusMessageEl.textContent = `Electron thoát ra: K = ${kineticEnergy.toFixed(3)} eV (${percentage}% K_max) - mất năng lượng do va chạm`;
+                    } else {
+                        statusMessageEl.textContent = `Electron sâu thoát ra: K = ${kineticEnergy.toFixed(3)} eV (${percentage}% K_max) - mất nhiều năng lượng`;
+                    }
+                } else if (event === 'absorbed_deep') {
+                    statusMessageEl.className = 'status-message inactive';
+                    statusMessageEl.textContent = `Photon bị hấp thụ sâu - electron không đến được bề mặt`;
+                } else if (event === 'no_effect') {
+                    statusMessageEl.className = 'status-message inactive';
+                    statusMessageEl.textContent = `Photon không đủ năng lượng (ε < A) - không có quang điện`;
+                }
+            }
+        }
+
+        // Update filter label with current wavelength
+        function updateFilterLabel() {
+            const filterLabel = document.getElementById('label-filter');
+            if (filterLabel) {
+                filterLabel.textContent = `Kính lọc màu (${state.wavelength.toFixed(2)}μm)`;
+            }
+        }
+
+        // Cập nhật chế độ hiển thị theo góc nhìn
+        function updateViewMode() {
+            // Lấy tất cả các đoạn sóng
+            const waveLine1 = scene.getObjectByName('waveLine1');
+            const waveLine1b = scene.getObjectByName('waveLine1b');
+            const waveLine = scene.getObjectByName('waveLine');
+            const waveLine2 = scene.getObjectByName('waveLine2');
+            
+            if (currentView === '1') {
+                // Góc nhìn 1: Chỉ sóng, không có hạt photon
+                if (waveLine1) waveLine1.visible = true;
+                if (waveLine1b) waveLine1b.visible = true;
+                if (waveLine) waveLine.visible = true;
+                if (waveLine2) waveLine2.visible = true;
+                setMetalPlateView(false);
+                window.showPhotonParticles = false;
+                window.showWaveEffect = true;
+                window.showCollisionView = false;
+            } else if (currentView === '2') {
+                // Góc nhìn 2: Chỉ hạt, không có sóng
+                if (waveLine1) waveLine1.visible = false;
+                if (waveLine1b) waveLine1b.visible = false;
+                if (waveLine) waveLine.visible = false;
+                if (waveLine2) waveLine2.visible = false;
+                setMetalPlateView(false);
+                window.showPhotonParticles = true;
+                window.showWaveEffect = false;
+                window.showCollisionView = false;
+            } else if (currentView === '2.1') {
+                // Góc nhìn 2.1: Hạt + nguyên tử
+                if (waveLine1) waveLine1.visible = false;
+                if (waveLine1b) waveLine1b.visible = false;
+                if (waveLine) waveLine.visible = false;
+                if (waveLine2) waveLine2.visible = false;
+                setMetalPlateView(true);
+                window.showPhotonParticles = true;
+                window.showWaveEffect = false;
+                window.showCollisionView = false;
+            } else if (currentView === '3') {
+                // Góc nhìn 3: Va chạm Photon-Electron (cận cảnh)
+                if (waveLine1) waveLine1.visible = false;
+                if (waveLine1b) waveLine1b.visible = false;
+                if (waveLine) waveLine.visible = false;
+                if (waveLine2) waveLine2.visible = false;
+                setMetalPlateView(true);
+                window.showPhotonParticles = true;
+                window.showWaveEffect = false;
+                window.showCollisionView = true; // Bật chế độ va chạm
+            }
+            
+            updateEdgeRaysVisibility();
+        }
+        
+        function updateEdgeRaysVisibility() {
+            // Ẩn/hiện tia sáng biên tùy theo góc nhìn
+            const hideRays = (currentView === '2.1' || currentView === '3');
+            for (let i = 0; i < 6; i++) {
+                const ray1 = scene.getObjectByName('edgeRay1_' + i);
+                const ray2 = scene.getObjectByName('edgeRay2_' + i);
+                if (ray1) ray1.visible = !hideRays;
+                if (ray2) ray2.visible = !hideRays;
+            }
+            for (let i = 0; i < 4; i++) {
+                const ray1 = scene.getObjectByName('edgeRayZ1_' + i);
+                const ray2 = scene.getObjectByName('edgeRayZ2_' + i);
+                if (ray1) ray1.visible = !hideRays;
+                if (ray2) ray2.visible = !hideRays;
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = Date.now() * 0.001;
+            
+            // Animate waves
+            animateWaves(time);
+            
+            // Update particles
+            updateParticles();
+            
+            // Update labels positions
+            updateLabels();
+            
+            // Render
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
